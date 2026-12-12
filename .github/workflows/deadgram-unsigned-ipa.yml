@@ -83,6 +83,10 @@ jobs:
           config["is_appstore_build"] = "false"
           config["appstore_id"] = "0"
           config["premium_iap_product_id"] = ""
+          # Re-signing tools (Sideloadly, AltStore, free Apple IDs) drop the iCloud and Siri entitlements. Telegram
+          # calls CloudKit on network start when iCloud is enabled, which crashes without the entitlement.
+          config["enable_icloud"] = False
+          config["enable_siri"] = False
           json.dump(config, open("build-system/deadgram-ci-configuration.json", "w"), indent=2)
           PY
 
