@@ -367,4 +367,16 @@ extension DemoAssetsCoreTests {
         XCTAssertFalse(DemoNativeGiftsStore(fileURL: url).hasGifts(holderPeerId: 1))
         XCTAssertFalse(DemoNativeGiftsStore(fileURL: url).appearance.badgeEnabled)
     }
+
+    func testNativeGiftUpgradeMakesCollectibleWithNextNumber() {
+        let store = DemoNativeGiftsStore(fileURL: nil)
+        store.add(DemoNativeGift(catalogGiftId: 9, holderPeerId: 2, fromPeerId: nil, isUnique: true, number: 4, attributeSeed: 1))
+        let plain = DemoNativeGift(catalogGiftId: 9, holderPeerId: 3, fromPeerId: 2, isUnique: false, number: 0, attributeSeed: 0)
+        store.add(plain)
+        let upgraded = store.upgrade(id: plain.id, seed: 77)
+        XCTAssertEqual(upgraded?.isUnique, true)
+        XCTAssertEqual(upgraded?.number, 5)
+        XCTAssertEqual(upgraded?.attributeSeed, 77)
+        XCTAssertNil(store.upgrade(id: plain.id, seed: 1))
+    }
 }

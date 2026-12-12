@@ -217,6 +217,16 @@ final class VisualLabModel: ObservableObject {
         self.show("trash.fill", "\(self.title(for: entry)) removed · DEMO")
     }
 
+    /// Free local upgrade of a demo gift into a demo collectible (Telegram's real models, symbols and backdrops).
+    @discardableResult
+    func upgradeGift(_ entry: DemoNativeGift) -> DemoNativeGift? {
+        let upgraded = self.gifts.upgrade(id: entry.id, seed: UInt64.random(in: 0 ... UInt64.max))
+        if let upgraded {
+            self.show("sparkles", "Upgraded to \(self.title(for: upgraded)) · DEMO")
+        }
+        return upgraded
+    }
+
     func setVisualValue(_ entry: DemoNativeGift, value: Int64?) {
         self.gifts.setVisualValue(id: entry.id, value: value)
         self.show("tag.fill", "Visual value updated · DEMO")

@@ -28,6 +28,7 @@ import ButtonComponent
 import ContextUI
 import DustEffect
 import DemoAssetsCore
+import DemoAssetsUI
 import PresentationDataUtils
 
 final class GiftsListView: UIView {
@@ -315,28 +316,28 @@ final class GiftsListView: UIView {
         self.dataDisposable?.dispose()
     }
     
-    // Fork addition: a demo gift opens a local sheet, never Telegram's gift screen (which acts on real gifts).
+    // Fork addition: a demo gift opens Visual Lab's DEMO sheet (details, local Upgrade, Remove), never Telegram's gift
+    // screen, which acts on real gifts.
     private func openDemoGift(_ product: ProfileGiftsContext.State.StarGift) {
         guard let giftId = demoProfileGiftId(product) else {
             return
         }
         let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
-        let title: String
-        switch product.gift {
-        case let .generic(gift):
-            title = gift.title ?? "Gift"
-        case let .unique(gift):
-            title = "\(gift.title) #\(gift.number)"
+        let environment = VisualLabTelegramEnvironment(context: self.context, openOwnProfile: {})
+        guard let controller = DemoAssetsUI.makeGiftController(
+            accountKey: "\(self.context.account.peerId.toInt64())",
+            environment: environment,
+            giftId: giftId,
+            isDark: presentationData.theme.overallDarkAppearance,
+            accentColor: presentationData.theme.list.itemAccentColor
+        ) else {
+            return
         }
-        let store = demoNativeGiftsStore(context: self.context)
-        let text = "\(title)\n\nThis is a local DEMO gift. Only this device shows it; nothing was bought, sent or upgraded, and nobody else can see it."
-        let alertController = textAlertController(context: self.context, title: DemoNativeGiftsStore.ribbonText, text: text, actions: [
-            TextAlertAction(type: .destructiveAction, title: "Remove", action: {
-                store.remove(id: giftId)
-            }),
-            TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})
-        ])
-        self.parentController?.present(alertController, in: .window(.root))
+        var presenter: UIViewController? = self.window?.rootViewController
+        while let presented = presenter?.presentedViewController, !presented.isBeingDismissed {
+            presenter = presented
+        }
+        (presenter ?? self.parentController)?.present(controller, animated: true, completion: nil)
     }
         
     func item(at point: CGPoint) -> (AnyHashable, ComponentView<Empty>)? {

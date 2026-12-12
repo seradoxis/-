@@ -213,6 +213,24 @@ public final class DemoNativeGiftsStore {
         }
     }
 
+    /// A local, free "upgrade": a demo gift becomes a demo collectible with the next number and the given look.
+    @discardableResult
+    public func upgrade(id: UUID, seed: UInt64) -> DemoNativeGift? {
+        var result: DemoNativeGift?
+        self.update { gifts in
+            guard let index = gifts.firstIndex(where: { $0.id == id }), !gifts[index].isUnique else {
+                return
+            }
+            let catalogGiftId = gifts[index].catalogGiftId
+            let used = gifts.filter { $0.catalogGiftId == catalogGiftId && $0.isUnique }.map { $0.number }
+            gifts[index].isUnique = true
+            gifts[index].number = (used.max() ?? 0) + 1
+            gifts[index].attributeSeed = seed
+            result = gifts[index]
+        }
+        return result
+    }
+
     public func setVisualValue(id: UUID, value: Int64?) {
         self.update { gifts in
             if let index = gifts.firstIndex(where: { $0.id == id }) {

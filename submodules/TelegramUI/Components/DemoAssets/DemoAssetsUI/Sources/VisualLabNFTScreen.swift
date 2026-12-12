@@ -217,7 +217,17 @@ struct VisualLabNFTComposerSheet: View {
 struct VisualLabNFTDetailSheet: View {
     @ObservedObject var model: VisualLabModel
     let entry: DemoNativeGift
+    /// Set when shown outside Visual Lab (from a profile's Gifts tab).
+    var onClose: (() -> Void)?
     @Environment(\.presentationMode) private var presentationMode
+
+    private func close() {
+        if let onClose = self.onClose {
+            onClose()
+        } else {
+            self.presentationMode.wrappedValue.dismiss()
+        }
+    }
 
     @State private var attributes: [VisualLabAttribute] = []
     @State private var isLoading = true
@@ -279,20 +289,21 @@ struct VisualLabNFTDetailSheet: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Close") {
-                        self.presentationMode.wrappedValue.dismiss()
+                        self.close()
                     }
                 }
             }
             .confirmationDialog("Remove this demo NFT?", isPresented: self.$confirmRemove, titleVisibility: .visible) {
                 Button("Remove", role: .destructive) {
                     self.model.removeGift(self.entry)
-                    self.presentationMode.wrappedValue.dismiss()
+                    self.close()
                 }
                 Button("Cancel", role: .cancel) {}
             }
         }
         .navigationViewStyle(.stack)
         .onAppear {
+            self.model.loadCatalogIfNeeded()
             if let value = self.entry.visualValue {
                 self.valueText = "\(value)"
             }

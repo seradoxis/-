@@ -840,32 +840,49 @@ final class StarsTransactionsScreenComponent: Component {
             }
             contentHeight += balanceSize.height
             
-            // Fork addition: Visual Lab's local balance for this screen's currency, never mixed into the real one.
+            // Fork addition: Visual Lab's local balance as a second balance card in this screen's own style, under the
+            // real one. Its header says DEMO; it is never added to the real balance and has no buy/withdraw actions.
             let demoState = DemoAssetsStore.shared(accountKey: "\(component.context.account.peerId.toInt64())").state
-            var demoParts: [String] = []
+            let demoAmountValue: Int64
             if component.starsContext.ton {
-                if demoState.balance(.ton) > 0 {
-                    demoParts.append(DemoAmount.format(demoState.balance(.ton), currency: .ton, maxFractionDigits: 2) + " TON")
-                }
-                if demoState.balance(.gram) > 0 {
-                    demoParts.append(DemoAmount.format(demoState.balance(.gram), currency: .gram, maxFractionDigits: 2) + " GRAM")
-                }
-            } else if demoState.balance(.stars) > 0 {
-                demoParts.append(DemoAmount.format(demoState.balance(.stars), currency: .stars) + " ⭐️")
+                demoAmountValue = demoState.balance(.gram) &+ demoState.balance(.ton)
+            } else {
+                demoAmountValue = demoState.balance(.stars)
             }
-            if !demoParts.isEmpty {
-                let demoText = "\(DemoBranding.mark) · Visual Lab: " + demoParts.joined(separator: " · ") + " (local simulation)"
+            if demoAmountValue > 0 {
                 let demoSize = self.demoBalanceView.update(
                     transition: .immediate,
-                    component: AnyComponent(MultilineTextComponent(
-                        text: .plain(NSAttributedString(string: demoText, font: Font.semibold(13.0), textColor: environment.theme.list.itemAccentColor)),
-                        horizontalAlignment: .center,
-                        maximumNumberOfLines: 2
+                    component: AnyComponent(ListSectionComponent(
+                        theme: environment.theme,
+                        style: .glass,
+                        header: AnyComponent(MultilineTextComponent(
+                            text: .plain(NSAttributedString(string: "\(DemoBranding.mark) · VISUAL LAB BALANCE (LOCAL)", font: Font.regular(13.0), textColor: environment.theme.list.freeTextColor)),
+                            maximumNumberOfLines: 1
+                        )),
+                        footer: AnyComponent(MultilineTextComponent(
+                            text: .plain(NSAttributedString(string: "A local visual simulation on this device. It is not part of your real balance and cannot be spent or withdrawn.", font: Font.regular(13.0), textColor: environment.theme.list.freeTextColor)),
+                            maximumNumberOfLines: 0
+                        )),
+                        items: [AnyComponentWithIdentity(id: 0, component: AnyComponent(
+                            StarsBalanceComponent(
+                                theme: environment.theme,
+                                strings: environment.strings,
+                                dateTimeFormat: environment.dateTimeFormat,
+                                count: StarsAmount(value: demoAmountValue, nanos: 0),
+                                currency: component.starsContext.ton ? .ton : .stars,
+                                rate: nil,
+                                actionTitle: "",
+                                actionAvailable: false,
+                                actionIsEnabled: false,
+                                action: {}
+                            )
+                        ))]
                     )),
                     environment: {},
-                    containerSize: CGSize(width: availableSize.width - sideInsets - 32.0, height: 100.0)
+                    containerSize: CGSize(width: availableSize.width - sideInsets, height: availableSize.height)
                 )
-                let demoFrame = CGRect(origin: CGPoint(x: floorToScreenPixels(bandCenterX - demoSize.width / 2.0), y: contentHeight + 10.0), size: demoSize)
+                contentHeight += 24.0
+                let demoFrame = CGRect(origin: CGPoint(x: floorToScreenPixels(bandCenterX - demoSize.width / 2.0), y: contentHeight), size: demoSize)
                 if let demoView = self.demoBalanceView.view {
                     if demoView.superview == nil {
                         self.scrollView.addSubview(demoView)
@@ -873,13 +890,17 @@ final class StarsTransactionsScreenComponent: Component {
                     demoView.isHidden = false
                     demoView.frame = demoFrame
                 }
-                contentHeight += 10.0 + demoSize.height
+                contentHeight += demoSize.height
             } else if let demoView = self.demoBalanceView.view {
                 demoView.isHidden = true
             }
             
             contentHeight += 34.0
             var lastSectionMaxY = balanceFrame.maxY
+            // Fork addition: the panel below starts after the DEMO balance card when it is shown.
+            if let demoView = self.demoBalanceView.view, demoView.superview != nil, !demoView.isHidden {
+                lastSectionMaxY = demoView.frame.maxY
+            }
             
             var canJoinRefProgram = false
             if !component.starsContext.ton, let data = component.context.currentAppConfiguration.with({ $0 }).data, let value = data["starref_connect_allowed"] {

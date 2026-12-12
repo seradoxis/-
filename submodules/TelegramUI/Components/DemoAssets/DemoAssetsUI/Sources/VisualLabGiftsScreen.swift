@@ -177,8 +177,25 @@ struct VisualLabCatalogGiftSheet: View {
 struct VisualLabOwnedGiftSheet: View {
     @ObservedObject var model: VisualLabModel
     let entry: DemoNativeGift
+    /// Set when shown outside Visual Lab (from a profile's Gifts tab).
+    var onClose: (() -> Void)?
+    /// Called with the collectible after "Upgrade"; when nil the sheet closes.
+    var onUpgraded: ((DemoNativeGift) -> Void)?
     @Environment(\.presentationMode) private var presentationMode
     @State private var confirmRemove = false
+    @State private var confirmUpgrade = false
+
+    private func close() {
+        if let onClose = self.onClose {
+            onClose()
+        } else {
+            self.presentationMode.wrappedValue.dismiss()
+        }
+    }
+
+    private var canUpgrade: Bool {
+        return self.model.catalogGift(id: self.entry.catalogGiftId)?.isUpgradable ?? true
+    }
 
     var body: some View {
         NavigationView {
@@ -201,11 +218,16 @@ struct VisualLabOwnedGiftSheet: View {
                         }
                         VisualLabInfoRow(title: "Added", value: DemoFormat.date(self.entry.date))
                         Divider()
-                        VisualLabInfoRow(title: "Shown in", value: "Your profile, this device")
+                        VisualLabInfoRow(title: "Visible", value: "On this device only")
                     }
                     .padding(.horizontal, 14)
                     .demoCard(cornerRadius: 16)
 
+                    if self.canUpgrade {
+                        VisualLabPrimaryButton(title: "Upgrade", symbol: "sparkles") {
+                            self.confirmUpgrade = true
+                        }
+                    }
                     VisualLabSecondaryButton(title: "Remove Gift", symbol: "trash", color: .red) {
                         self.confirmRemove = true
                     }
@@ -217,18 +239,35 @@ struct VisualLabOwnedGiftSheet: View {
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Close") {
-                        self.presentationMode.wrappedValue.dismiss()
+                        self.close()
                     }
                 }
             }
             .confirmationDialog("Remove this demo gift?", isPresented: self.$confirmRemove, titleVisibility: .visible) {
                 Button("Remove", role: .destructive) {
                     self.model.removeGift(self.entry)
-                    self.presentationMode.wrappedValue.dismiss()
+                    self.close()
                 }
                 Button("Cancel", role: .cancel) {}
             }
+            .confirmationDialog("Upgrade to a collectible?", isPresented: self.$confirmUpgrade, titleVisibility: .visible) {
+                Button("Upgrade (DEMO)") {
+                    if let upgraded = self.model.upgradeGift(self.entry) {
+                        if let onUpgraded = self.onUpgraded {
+                            onUpgraded(upgraded)
+                        } else {
+                            self.close()
+                        }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("A free local upgrade: the gift gets a model, symbol and backdrop from Telegram's catalog and a number. No Stars are spent and nothing changes on Telegram.")
+            }
         }
         .navigationViewStyle(.stack)
+        .onAppear {
+            self.model.loadCatalogIfNeeded()
+        }
     }
 }

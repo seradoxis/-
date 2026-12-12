@@ -142,3 +142,70 @@ final class DemoAssetsHostingController: UIHostingController<AnyView> {
         }
     }
 }
+
+// MARK: - A demo gift opened from a profile's Gifts tab
+
+extension DemoAssetsUI {
+    /// The DEMO detail sheet for one demo gift or collectible shown in a profile's Gifts tab (any profile): details,
+    /// local Upgrade and Remove. Returns nil if the item no longer exists.
+    public static func makeGiftController(accountKey: String, environment: VisualLabEnvironment, giftId: UUID, isDark: Bool, accentColor: UIColor) -> UIViewController? {
+        let gifts = DemoNativeGiftsStore.shared(accountKey: accountKey)
+        guard let entry = gifts.gift(id: giftId) else {
+            return nil
+        }
+        let model = VisualLabModel(store: self.store(accountKey: accountKey), gifts: gifts, environment: environment)
+        let controller = VisualLabGiftHostingController(model: model, entry: entry, accentColor: accentColor)
+        controller.overrideUserInterfaceStyle = isDark ? .dark : .light
+        controller.modalPresentationStyle = .pageSheet
+        return controller
+    }
+}
+
+final class VisualLabGiftHostingController: UIHostingController<AnyView> {
+    private let model: VisualLabModel
+
+    init(model: VisualLabModel, entry: DemoNativeGift, accentColor: UIColor) {
+        self.model = model
+        var closeImpl: (() -> Void)?
+        let root = VisualLabGiftEntryRoot(model: model, entry: entry, close: {
+            closeImpl?()
+        })
+        .accentColor(Color(accentColor))
+        super.init(rootView: AnyView(root))
+        closeImpl = { [weak self] in
+            self?.dismiss(animated: true)
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder aDecoder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+}
+
+struct VisualLabGiftEntryRoot: View {
+    @ObservedObject var model: VisualLabModel
+    @State var entry: DemoNativeGift
+    let close: () -> Void
+
+    var body: some View {
+        Group {
+            if self.entry.isUnique {
+                VisualLabNFTDetailSheet(model: self.model, entry: self.entry, onClose: self.close)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            } else {
+                VisualLabOwnedGiftSheet(model: self.model, entry: self.entry, onClose: self.close, onUpgraded: { upgraded in
+                    withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
+                        self.entry = upgraded
+                    }
+                })
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let toast = self.model.toast {
+                VisualLabToastView(toast: toast)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+    }
+}
