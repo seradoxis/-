@@ -101,3 +101,16 @@ Python 3, ~60 GB free disk. Bazel is downloaded by the build script.
 
 Telegram asks forks not to use the name "Telegram" or its logo for a published app; change the display name and
 icon before distributing.
+
+## Visual Lab v2
+
+- **Buy Demo** in Telegram's own gift shop (Send Gift → pick yourself or a friend): a glass button above the real
+  one adds a local DEMO gift (or collectible when "upgrade" is on) to that profile. Nothing is paid or sent.
+- **NFT builder** (Visual Lab → NFT → Add NFT, and the Upgrade button of a demo gift): gift → model → backdrop →
+  symbol → number. The picked names are stored on the item, so the builder preview, the Visual Lab tile and the
+  profile tile show the same collectible.
+- **Local sale listings**: an NFT can get a price (detail sheet or builder). It shows on the profile tile and in
+  Market → My Listings, only on this device.
+- Gift and NFT sheets use Telegram's own animated gift header (GiftCompositionComponent) with a DEMO mark.
+- Visual Lab home: balance hero card, quick actions and Telegram Settings icons. Six more test badge styles, all
+  text pills that say DEMO.

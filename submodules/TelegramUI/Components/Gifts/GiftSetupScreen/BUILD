@@ -14,6 +14,7 @@ swift_library(
         "//submodules/CheckNode",
         "//submodules/Display",
         "//submodules/TelegramCore",
+        "//submodules/TelegramUI/Components/DemoAssets/DemoAssetsCore",
         "//submodules/TelegramNotices",
         "//submodules/SSignalKit/SwiftSignalKit",
         "//submodules/TelegramPresentationData",

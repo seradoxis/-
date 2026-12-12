@@ -6,10 +6,48 @@ import DemoAssetsCore
 /// A local copy of the gift shop. Purchases use demo Stars, add the item to the user's profile on this device and
 /// hide the lot from this device's market until "Restore Marketplace".
 struct VisualLabMarketScreen: View {
+    /// The user's own items with a local price. Only this device shows them; nobody can buy them.
+    @ViewBuilder
+    private var listings: some View {
+        if self.model.ownListings.isEmpty {
+            DemoEmptyState(symbol: "tag", title: "No listings", subtitle: "Open one of your demo NFT and tap List for Sale. The price shows on your profile only on this device.")
+        } else {
+            Text("Only you see these listings. Nobody else can see or buy them.")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+            LazyVGrid(columns: self.columns, spacing: 14) {
+                ForEach(self.model.ownListings) { entry in
+                    Button(action: {
+                        DemoHaptics.tap()
+                        self.selectedListing = entry
+                    }) {
+                        VStack(spacing: 6) {
+                            VisualLabArtwork(environment: self.model.environment, entry: entry)
+                                .aspectRatio(1.0, contentMode: .fit)
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            Text(self.model.title(for: entry))
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(.primary)
+                                .lineLimit(1)
+                            Text(VisualLabFormat.stars(entry.salePrice ?? 0))
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(Capsule().fill(Color.orange))
+                        }
+                    }
+                    .buttonStyle(VisualLabPressStyle())
+                }
+            }
+        }
+    }
+
     @ObservedObject var model: VisualLabModel
 
     @State private var tab = 0
     @State private var selected: VisualLabOffer?
+    @State private var selectedListing: DemoNativeGift?
     @State private var confirmRestore = false
 
     private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
@@ -34,10 +72,13 @@ struct VisualLabMarketScreen: View {
                 Picker("", selection: self.$tab) {
                     Text("Gifts").tag(0)
                     Text("Collectibles").tag(1)
+                    Text("My Listings").tag(2)
                 }
                 .pickerStyle(.segmented)
 
-                if !self.model.catalogLoaded {
+                if self.tab == 2 {
+                    self.listings
+                } else if !self.model.catalogLoaded {
                     ProgressView().frame(maxWidth: .infinity).padding(40)
                 } else if self.visibleOffers.isEmpty {
                     DemoEmptyState(symbol: "bag", title: "Nothing left here", subtitle: "You bought every lot on this device. Restore Marketplace to bring them back.")
@@ -77,6 +118,9 @@ struct VisualLabMarketScreen: View {
             .padding(16)
         }
         .visualLabBackground()
+        .sheet(item: self.$selectedListing) { entry in
+            VisualLabNFTDetailSheet(model: self.model, entry: entry)
+        }
         .navigationTitle("Marketplace")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

@@ -6,6 +6,8 @@ import SwiftSignalKit
 import TelegramCore
 import AccountContext
 import GiftItemComponent
+import GiftAnimationComponent
+import TelegramPresentationData
 import DemoAssetsCore
 import DemoAssetsUI
 
@@ -61,20 +63,15 @@ public final class VisualLabTelegramEnvironment: VisualLabEnvironment {
         let _ = (demoNativeAttributes(context: self.context, entry: entry)
         |> take(1)
         |> deliverOnMainQueue).startStandalone(next: { attributes in
-            var result: [VisualLabAttribute] = []
-            for attribute in attributes {
-                switch attribute {
-                case let .model(name, _, rarity, _):
-                    result.append(VisualLabAttribute(kind: .model, name: name, rarityPermille: rarity.permilleValue))
-                case let .pattern(name, _, rarity):
-                    result.append(VisualLabAttribute(kind: .pattern, name: name, rarityPermille: rarity.permilleValue))
-                case let .backdrop(name, _, _, _, _, _, rarity):
-                    result.append(VisualLabAttribute(kind: .backdrop, name: name, rarityPermille: rarity.permilleValue))
-                default:
-                    break
-                }
-            }
-            completion(result)
+            completion(visualLabAttributes(attributes))
+        })
+    }
+
+    public func loadAllAttributes(catalogGiftId: Int64, _ completion: @escaping ([VisualLabAttribute]) -> Void) {
+        let _ = (demoNativeAllAttributes(context: self.context, catalogGiftId: catalogGiftId)
+        |> take(1)
+        |> deliverOnMainQueue).startStandalone(next: { attributes in
+            completion(visualLabAttributes(attributes))
         })
     }
 
@@ -82,9 +79,53 @@ public final class VisualLabTelegramEnvironment: VisualLabEnvironment {
         return VisualLabTelegramArtworkView(context: self.context, entry: entry)
     }
 
+    public func makeHeaderView(entry: DemoNativeGift) -> VisualLabArtworkView {
+        return VisualLabTelegramHeaderView(context: self.context, entry: entry)
+    }
+
+    public func icon(_ icon: VisualLabIcon) -> UIImage? {
+        switch icon {
+        case .stars:
+            return PresentationResourcesSettings.stars
+        case .gram:
+            return PresentationResourcesSettings.ton
+        case .earnings:
+            return PresentationResourcesSettings.gramEarnings
+        case .gifts:
+            return PresentationResourcesSettings.premiumGift
+        case .collectibles:
+            return PresentationResourcesSettings.business
+        case .market:
+            return PresentationResourcesSettings.storageUsage
+        case .appearance:
+            return PresentationResourcesSettings.yourColor
+        case .profile:
+            return PresentationResourcesSettings.myProfile
+        case .reset:
+            return PresentationResourcesSettings.dataAndStorage
+        }
+    }
+
     public func openOwnProfile() {
         self.openOwnProfileImpl()
     }
+}
+
+private func visualLabAttributes(_ attributes: [StarGift.UniqueGift.Attribute]) -> [VisualLabAttribute] {
+    var result: [VisualLabAttribute] = []
+    for attribute in attributes {
+        switch attribute {
+        case let .model(name, _, rarity, _):
+            result.append(VisualLabAttribute(kind: .model, name: name, rarityPermille: rarity.permilleValue))
+        case let .pattern(name, _, rarity):
+            result.append(VisualLabAttribute(kind: .pattern, name: name, rarityPermille: rarity.permilleValue))
+        case let .backdrop(name, _, _, _, _, _, rarity):
+            result.append(VisualLabAttribute(kind: .backdrop, name: name, rarityPermille: rarity.permilleValue))
+        default:
+            break
+        }
+    }
+    return result
 }
 
 private func visualLabStickerEmoji(_ file: TelegramMediaFile) -> String {
@@ -161,6 +202,83 @@ final class VisualLabTelegramArtworkView: UIView, VisualLabArtworkView {
                 subject: subject,
                 ribbon: GiftItemComponent.Ribbon(text: DemoNativeGiftsStore.ribbonText, font: .larger, color: .red),
                 mode: .grid
+            )),
+            environment: {},
+            containerSize: self.bounds.size
+        )
+        if let view = self.componentView.view {
+            if view.superview == nil {
+                view.isUserInteractionEnabled = false
+                self.addSubview(view)
+            }
+            view.frame = CGRect(origin: CGPoint(x: floor((self.bounds.width - size.width) * 0.5), y: floor((self.bounds.height - size.height) * 0.5)), size: size)
+        }
+    }
+}
+
+/// The big animated header from Telegram's own gift screen (GiftCompositionComponent) for a demo entry. The DEMO
+/// mark is drawn by Visual Lab right below it.
+final class VisualLabTelegramHeaderView: UIView, VisualLabArtworkView {
+    private let context: AccountContext
+    private let componentView = ComponentView<Empty>()
+    private let disposable = MetaDisposable()
+    private var entry: DemoNativeGift?
+    private var subject: GiftCompositionComponent.Subject?
+
+    init(context: AccountContext, entry: DemoNativeGift) {
+        self.context = context
+        super.init(frame: CGRect())
+        self.isUserInteractionEnabled = false
+        self.clipsToBounds = true
+        self.setEntry(entry)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    deinit {
+        self.disposable.dispose()
+    }
+
+    func setEntry(_ entry: DemoNativeGift) {
+        if self.entry == entry {
+            return
+        }
+        self.entry = entry
+        self.disposable.set((demoNativeStarGift(context: self.context, entry: entry)
+        |> deliverOnMainQueue).startStrict(next: { [weak self] gift in
+            guard let self else {
+                return
+            }
+            switch gift {
+            case let .generic(gift):
+                self.subject = .generic(gift.file)
+            case let .unique(gift):
+                self.subject = .unique(nil, gift)
+            case .none:
+                self.subject = nil
+            }
+            self.updateComponent()
+        }))
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        self.updateComponent()
+    }
+
+    private func updateComponent() {
+        guard let subject = self.subject, self.bounds.width > 1.0 else {
+            return
+        }
+        let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
+        let size = self.componentView.update(
+            transition: .immediate,
+            component: AnyComponent(GiftCompositionComponent(
+                context: self.context,
+                theme: presentationData.theme,
+                subject: subject
             )),
             environment: {},
             containerSize: self.bounds.size

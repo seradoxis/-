@@ -40,6 +40,7 @@ import GlassBarButtonComponent
 import MessageInputPanelComponent
 import GiftRemainingCountComponent
 import GlassBackgroundComponent
+import DemoAssetsCore
 
 private final class GiftSetupScreenComponent: Component {
     typealias EnvironmentType = ViewControllerComponentContainer.Environment
@@ -120,6 +121,8 @@ private final class GiftSetupScreenComponent: Component {
         private let inputPanelExternalState = MessageInputPanelComponent.ExternalState()
         
         private let actionButton = ComponentView<Empty>()
+        // Fork addition: Visual Lab's "Buy Demo" (local only, nothing is paid or sent).
+        private let demoActionButton = ComponentView<Empty>()
         
         private var ignoreScrolling: Bool = false
         
@@ -487,6 +490,45 @@ private final class GiftSetupScreenComponent: Component {
                     self.state?.updated(transition: .immediate)
                 }
             })
+        }
+        
+        // Fork addition: adds a local DEMO gift for the chosen profile (this device only). No payment, no message, no
+        // server call; the gift shows in that profile's Gifts tab with a DEMO ribbon.
+        private func proceedWithDemoGift() {
+            guard let component = self.component, let environment = self.environment, case let .starGift(gift, _) = component.subject else {
+                return
+            }
+            let context = component.context
+            let store = DemoNativeGiftsStore.shared(accountKey: "\(context.account.peerId.toInt64())")
+            let isSelfGift = component.peerId == context.account.peerId
+            let unique = self.includeUpgrade && gift.upgradeStars != nil
+            store.add(DemoNativeGift(
+                catalogGiftId: gift.id,
+                holderPeerId: component.peerId.toInt64(),
+                fromPeerId: isSelfGift ? nil : context.account.peerId.toInt64(),
+                isUnique: unique,
+                number: unique ? store.nextNumber(catalogGiftId: gift.id) : 0,
+                attributeSeed: UInt64.random(in: 0 ... UInt64.max)
+            ))
+            
+            let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+            let navigationController = environment.controller()?.navigationController as? NavigationController
+            environment.controller()?.dismiss()
+            let tooltipController = UndoOverlayController(
+                presentationData: presentationData,
+                content: .sticker(
+                    context: context,
+                    file: gift.file,
+                    loop: true,
+                    title: unique ? "DEMO collectible added" : "DEMO gift added",
+                    text: "It is in the Gifts tab with a DEMO ribbon, on this device only. Nothing was paid or sent.",
+                    undoText: nil,
+                    customAction: nil
+                ),
+                position: .top,
+                action: { _ in return true }
+            )
+            (navigationController?.viewControllers.last as? ViewController)?.present(tooltipController, in: .current)
         }
         
         private func proceedWithStarGift() {
@@ -2067,6 +2109,39 @@ private final class GiftSetupScreenComponent: Component {
             )
             var bottomPanelHeight = 13.0 + buttonInsets.bottom + actionButtonSize.height
             
+            // Fork addition: "Buy Demo" above the real button, for catalog gifts (not auctions).
+            var demoActionButtonSize: CGSize?
+            if case .starGift = component.subject, self.giftAuction == nil {
+                let demoTitle = NSAttributedString(string: "Buy Demo · free, this device only", font: Font.semibold(17.0), textColor: theme.list.itemAccentColor, paragraphAlignment: .center)
+                demoActionButtonSize = self.demoActionButton.update(
+                    transition: .spring(duration: 0.2),
+                    component: AnyComponent(ButtonComponent(
+                        background: ButtonComponent.Background(
+                            style: .glass,
+                            color: theme.list.itemAccentColor.withMultipliedAlpha(0.12),
+                            foreground: theme.list.itemAccentColor,
+                            pressedColor: theme.list.itemAccentColor.withMultipliedAlpha(0.2)
+                        ),
+                        content: AnyComponentWithIdentity(
+                            id: AnyHashable("demo"),
+                            component: AnyComponent(MultilineTextComponent(text: .plain(demoTitle)))
+                        ),
+                        isEnabled: true,
+                        displaysProgress: false,
+                        action: { [weak self] in
+                            self?.proceedWithDemoGift()
+                        }
+                    )),
+                    environment: {},
+                    containerSize: CGSize(width: fillingSize - buttonInsets.left - buttonInsets.right, height: buttonHeight)
+                )
+                if let demoActionButtonSize {
+                    bottomPanelHeight += demoActionButtonSize.height + 10.0
+                }
+            } else if let demoButtonView = self.demoActionButton.view {
+                demoButtonView.isHidden = true
+            }
+            
             let bottomEdgeEffectHeight: CGFloat = bottomPanelHeight
             let bottomEdgeEffectFrame = CGRect(origin: CGPoint(x: rawSideInset, y: availableSize.height - bottomEdgeEffectHeight), size: CGSize(width: fillingSize, height: bottomEdgeEffectHeight))
             transition.setFrame(view: self.bottomEdgeEffectView, frame: bottomEdgeEffectFrame)
@@ -2081,6 +2156,13 @@ private final class GiftSetupScreenComponent: Component {
                     self.containerView.addSubview(buttonView)
                 }
                 buttonView.frame = actionButtonFrame
+            }
+            if let demoActionButtonSize, let demoButtonView = self.demoActionButton.view {
+                if demoButtonView.superview == nil {
+                    self.containerView.addSubview(demoButtonView)
+                }
+                demoButtonView.isHidden = false
+                demoButtonView.frame = CGRect(origin: CGPoint(x: actionButtonFrame.minX, y: actionButtonFrame.minY - 10.0 - demoActionButtonSize.height), size: demoActionButtonSize)
             }
                         
             bottomPanelHeight -= 1.0

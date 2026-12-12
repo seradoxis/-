@@ -78,10 +78,25 @@ private func demoUniqueGift(entry: DemoNativeGift, gift: StarGift.Gift, preview:
         return nil
     }
     let seed = entry.attributeSeed
+    func named(_ list: [StarGift.UniqueGift.Attribute], _ name: String?, fallback: Int) -> StarGift.UniqueGift.Attribute {
+        if let name {
+            for attribute in list {
+                switch attribute {
+                case let .model(attributeName, _, _, _), let .pattern(attributeName, _, _), let .backdrop(attributeName, _, _, _, _, _, _):
+                    if attributeName == name {
+                        return attribute
+                    }
+                default:
+                    break
+                }
+            }
+        }
+        return list[fallback % list.count]
+    }
     let attributes: [StarGift.UniqueGift.Attribute] = [
-        models[Int(seed % UInt64(models.count))],
-        patterns[Int((seed >> 21) % UInt64(patterns.count))],
-        backdrops[Int((seed >> 42) % UInt64(backdrops.count))]
+        named(models, entry.modelName, fallback: Int(seed % UInt64(models.count))),
+        named(patterns, entry.patternName, fallback: Int((seed >> 21) % UInt64(patterns.count))),
+        named(backdrops, entry.backdropName, fallback: Int((seed >> 42) % UInt64(backdrops.count)))
     ]
     return StarGift.UniqueGift(
         id: demoStableInt64(entry.id),
@@ -138,6 +153,14 @@ public func demoNativeStarGift(context: AccountContext, entry: DemoNativeGift) -
             }
             return .generic(gift)
         }
+    }
+}
+
+/// Every model, symbol and backdrop Telegram's upgrade preview offers for a catalog gift.
+public func demoNativeAllAttributes(context: AccountContext, catalogGiftId: Int64) -> Signal<[StarGift.UniqueGift.Attribute], NoError> {
+    return demoUpgradePreview(context: context, giftId: catalogGiftId)
+    |> map { preview -> [StarGift.UniqueGift.Attribute] in
+        return preview?.attributes ?? []
     }
 }
 

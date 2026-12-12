@@ -183,7 +183,7 @@ struct VisualLabOwnedGiftSheet: View {
     var onUpgraded: ((DemoNativeGift) -> Void)?
     @Environment(\.presentationMode) private var presentationMode
     @State private var confirmRemove = false
-    @State private var confirmUpgrade = false
+    @State private var upgradeGift: VisualLabCatalogGift?
 
     private func close() {
         if let onClose = self.onClose {
@@ -201,13 +201,7 @@ struct VisualLabOwnedGiftSheet: View {
         NavigationView {
             ScrollView {
                 VStack(spacing: 16) {
-                    VisualLabArtwork(environment: self.model.environment, entry: self.entry)
-                        .aspectRatio(1.0, contentMode: .fit)
-                        .frame(maxWidth: 220)
-                        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                    Text(self.model.title(for: self.entry))
-                        .font(.system(size: 24, weight: .bold))
-                    VisualLabLocalLine()
+                    VisualLabGiftHeader(environment: self.model.environment, entry: self.entry, title: self.model.title(for: self.entry), subtitle: "Gift")
 
                     VStack(spacing: 0) {
                         if let gift = self.model.catalogGift(id: self.entry.catalogGiftId) {
@@ -225,7 +219,7 @@ struct VisualLabOwnedGiftSheet: View {
 
                     if self.canUpgrade {
                         VisualLabPrimaryButton(title: "Upgrade", symbol: "sparkles") {
-                            self.confirmUpgrade = true
+                            self.upgradeGift = self.model.catalogGift(id: self.entry.catalogGiftId) ?? VisualLabCatalogGift(id: self.entry.catalogGiftId, title: "", emoji: "", price: 0, totalSupply: nil, isUpgradable: true, upgradePrice: nil)
                         }
                     }
                     VisualLabSecondaryButton(title: "Remove Gift", symbol: "trash", color: .red) {
@@ -250,19 +244,20 @@ struct VisualLabOwnedGiftSheet: View {
                 }
                 Button("Cancel", role: .cancel) {}
             }
-            .confirmationDialog("Upgrade to a collectible?", isPresented: self.$confirmUpgrade, titleVisibility: .visible) {
-                Button("Upgrade (DEMO)") {
-                    if let upgraded = self.model.upgradeGift(self.entry) {
+            .sheet(item: self.$upgradeGift) { gift in
+                VisualLabNFTBuilderSheet(model: self.model, gift: gift, upgrading: self.entry, onDone: { upgraded in
+                    self.upgradeGift = nil
+                    guard let upgraded else {
+                        return
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
                         if let onUpgraded = self.onUpgraded {
                             onUpgraded(upgraded)
                         } else {
                             self.close()
                         }
                     }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("A free local upgrade: the gift gets a model, symbol and backdrop from Telegram's catalog and a number. No Stars are spent and nothing changes on Telegram.")
+                })
             }
         }
         .navigationViewStyle(.stack)

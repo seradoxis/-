@@ -82,21 +82,47 @@ struct VisualLabHomeScreen: View {
     var body: some View {
         NavigationView {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    VisualLabLocalLine(text: "Local visual simulation · not your real account")
-                        .padding(.horizontal, 4)
+                VStack(alignment: .leading, spacing: 18) {
+                    self.hero
 
-                    LazyVGrid(columns: self.columns, spacing: 12) {
-                        self.card(.stars, symbol: "star.fill", gradient: [0xFFD45C, 0xF29100], title: "Stars", value: VisualLabFormat.stars(self.model.balance(.stars)))
-                        self.card(.gram, symbol: "diamond.fill", gradient: [0x8E7CFF, 0x4B3BD1], title: "Gram", value: DemoFormat.amountWithTicker(self.model.balance(.gram), .gram))
-                        self.card(.gifts, symbol: "gift.fill", gradient: [0xFF7A8A, 0xE0336B], title: "Gifts", value: "\(self.model.ownPlainGifts.count) in profile")
-                        self.card(.nfts, symbol: "sparkles", gradient: [0x5AD1FF, 0x2A7BEF], title: "NFT", value: "\(self.model.ownCollectibles.count) collectibles")
-                        self.card(.market, symbol: "bag.fill", gradient: [0x5BD67A, 0x1E9E55], title: "Marketplace", value: self.model.catalogLoaded ? "\(self.model.offers.count) lots" : "Telegram catalog")
-                        self.card(.appearance, symbol: "person.crop.circle.badge.checkmark", gradient: [0xC48BFF, 0x8E5CF7], title: "Profile Appearance", value: self.model.appearance.badgeEnabled ? self.model.appearance.style.title + " badge on" : "Badge off")
+                    HStack(spacing: 10) {
+                        self.quickAction("Build NFT", icon: .collectibles) { self.activeSection = .nfts }
+                        self.quickAction("Gifts", icon: .gifts) { self.activeSection = .gifts }
+                        self.quickAction("Market", icon: .market) { self.activeSection = .market }
+                        self.quickAction("Profile", icon: .profile, action: self.openProfile)
                     }
 
-                    VisualLabPrimaryButton(title: "Show My Profile", symbol: "person.crop.circle", action: self.openProfile)
-                        .padding(.top, 4)
+                    VisualLabSectionTitle(title: "Balances")
+                    VStack(spacing: 0) {
+                        self.row(.stars, icon: .stars, title: "Stars", value: DemoAmount.format(self.model.balance(.stars), currency: .stars))
+                        self.divider
+                        self.row(.gram, icon: .gram, title: "Gram", value: DemoFormat.amountWithTicker(self.model.balance(.gram), .gram))
+                    }
+                    .demoCard(cornerRadius: 14)
+
+                    VisualLabSectionTitle(title: "Collection")
+                    VStack(spacing: 0) {
+                        self.row(.gifts, icon: .gifts, title: "Gifts", value: "\(self.model.ownPlainGifts.count)")
+                        self.divider
+                        self.row(.nfts, icon: .collectibles, title: "NFT", value: "\(self.model.ownCollectibles.count)")
+                        self.divider
+                        self.row(.market, icon: .market, title: "Marketplace", value: self.model.ownListings.isEmpty ? (self.model.catalogLoaded ? "\(self.model.offers.count) lots" : "") : "\(self.model.ownListings.count) listed")
+                    }
+                    .demoCard(cornerRadius: 14)
+
+                    VisualLabSectionTitle(title: "Profile")
+                    VStack(spacing: 0) {
+                        self.row(.appearance, icon: .appearance, title: "Test Badge", value: self.model.appearance.badgeEnabled ? self.model.appearance.style.title : "Off")
+                        self.divider
+                        Button(action: {
+                            DemoHaptics.tap()
+                            self.openProfile()
+                        }) {
+                            self.rowContent(icon: .profile, title: "Show My Profile", value: "", color: .primary)
+                        }
+                        .buttonStyle(VisualLabPressStyle())
+                    }
+                    .demoCard(cornerRadius: 14)
 
                     VisualLabSectionTitle(title: "Reset")
                     VStack(spacing: 0) {
@@ -179,38 +205,123 @@ struct VisualLabHomeScreen: View {
         }
     }
 
-    private func card(_ section: DemoAssetsSection, symbol: String, gradient: [UInt32], title: String, value: String) -> some View {
+    /// Both demo balances, big, with the DEMO mark. They are shown next to (never inside) the real balances.
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Visual Lab")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.85))
+                Spacer()
+                Text("DEMO")
+                    .font(.system(size: 11, weight: .heavy))
+                    .foregroundColor(Color(demoHex: 0x5B3BD1))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Capsule().fill(Color.white))
+            }
+            HStack(alignment: .bottom, spacing: 18) {
+                Button(action: {
+                    DemoHaptics.tap()
+                    self.activeSection = .stars
+                }) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("⭐️ " + DemoAmount.format(self.model.balance(.stars), currency: .stars))
+                            .font(.system(size: 30, weight: .bold, design: .rounded))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                        Text("Stars")
+                            .font(.system(size: 13, weight: .medium))
+                            .opacity(0.8)
+                    }
+                }
+                .buttonStyle(VisualLabPressStyle())
+                Button(action: {
+                    DemoHaptics.tap()
+                    self.activeSection = .gram
+                }) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(DemoFormat.amountWithTicker(self.model.balance(.gram), .gram))
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                        Text("Gram")
+                            .font(.system(size: 13, weight: .medium))
+                            .opacity(0.8)
+                    }
+                }
+                .buttonStyle(VisualLabPressStyle())
+                Spacer(minLength: 0)
+            }
+            .foregroundColor(.white)
+            Text("Local visual simulation · not your real account")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.white.opacity(0.75))
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(LinearGradient(colors: [Color(demoHex: 0x8E7CFF), Color(demoHex: 0x4B3BD1), Color(demoHex: 0x2A7BEF)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        )
+        .shadow(color: Color(demoHex: 0x4B3BD1).opacity(0.3), radius: 16, x: 0, y: 8)
+    }
+
+    private func quickAction(_ title: String, icon: VisualLabIcon, action: @escaping () -> Void) -> some View {
+        Button(action: {
+            DemoHaptics.tap()
+            action()
+        }) {
+            VStack(spacing: 7) {
+                VisualLabIconView(environment: self.model.environment, icon: icon, size: 34)
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .demoCard(cornerRadius: 16)
+        }
+        .buttonStyle(VisualLabPressStyle())
+    }
+
+    private var divider: some View {
+        Divider().padding(.leading, 58)
+    }
+
+    private func row(_ section: DemoAssetsSection, icon: VisualLabIcon, title: String, value: String) -> some View {
         Button(action: {
             DemoHaptics.tap()
             self.activeSection = section
         }) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    ZStack {
-                        Circle()
-                            .fill(LinearGradient(colors: gradient.map { Color(demoHex: $0) }, startPoint: .topLeading, endPoint: .bottomTrailing))
-                        Image(systemName: symbol)
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundColor(.white)
-                    }
-                    .frame(width: 38, height: 38)
-                    Spacer()
-                    DemoBadge(size: .small)
-                }
-                Text(title)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundColor(.primary)
-                Text(value)
-                    .font(.system(size: 14))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .demoCard(cornerRadius: 18)
+            self.rowContent(icon: icon, title: title, value: value, color: .primary)
         }
         .buttonStyle(VisualLabPressStyle())
+    }
+
+    /// A Telegram Settings-style row: icon, title, value, chevron.
+    private func rowContent(icon: VisualLabIcon, title: String, value: String, color: Color) -> some View {
+        HStack(spacing: 14) {
+            VisualLabIconView(environment: self.model.environment, icon: icon, size: 30)
+            Text(title)
+                .font(.system(size: 17))
+                .foregroundColor(color)
+            Spacer()
+            if !value.isEmpty {
+                Text(value)
+                    .font(.system(size: 17))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
+            Image(systemName: "chevron.right")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(Color(UIColor.tertiaryLabel))
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 46)
+        .contentShape(Rectangle())
     }
 
     private func resetRow(_ kind: VisualLabResetKind, symbol: String) -> some View {

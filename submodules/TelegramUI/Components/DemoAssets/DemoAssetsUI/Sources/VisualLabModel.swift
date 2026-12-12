@@ -22,6 +22,13 @@ struct VisualLabOffer: Identifiable, Hashable {
     }
 }
 
+/// A collectible's look picked by name in the NFT builder. Nil parts fall back to the seed.
+struct VisualLabLook: Hashable {
+    var model: String?
+    var symbol: String?
+    var backdrop: String?
+}
+
 /// The one state object behind every Visual Lab screen. Balances live in `DemoAssetsStore`; gifts, collectibles,
 /// market and appearance in `DemoNativeGiftsStore`, which Telegram's own profile screens read too.
 final class VisualLabModel: ObservableObject {
@@ -122,8 +129,8 @@ final class VisualLabModel: ObservableObject {
     }
 
     /// An entry used only to draw a catalog gift's artwork.
-    func previewEntry(catalogGiftId: Int64, unique: Bool = false, seed: UInt64 = 0, number: Int32 = 0) -> DemoNativeGift {
-        return DemoNativeGift(id: VisualLabModel.previewId, catalogGiftId: catalogGiftId, holderPeerId: self.ownPeerId, fromPeerId: nil, date: Date(timeIntervalSince1970: 0), isUnique: unique, number: number, attributeSeed: seed)
+    func previewEntry(catalogGiftId: Int64, unique: Bool = false, seed: UInt64 = 0, number: Int32 = 0, look: VisualLabLook? = nil) -> DemoNativeGift {
+        return DemoNativeGift(id: VisualLabModel.previewId, catalogGiftId: catalogGiftId, holderPeerId: self.ownPeerId, fromPeerId: nil, date: Date(timeIntervalSince1970: 0), isUnique: unique, number: number, attributeSeed: seed, modelName: look?.model, patternName: look?.symbol, backdropName: look?.backdrop)
     }
 
     private static let previewId = UUID(uuidString: "00000000-0000-0000-0000-0000000000AB")!
@@ -202,14 +209,12 @@ final class VisualLabModel: ObservableObject {
         self.show("gift.fill", count == 1 ? "\(gift.displayTitle) added to your profile · DEMO" : "\(count) × \(gift.displayTitle) added · DEMO")
     }
 
-    func addCollectible(_ gift: VisualLabCatalogGift, seed: UInt64, quantity: Int, visualValue: Int64?) {
-        let count = max(1, min(quantity, 99))
-        for index in 0 ..< count {
-            let number = self.gifts.nextNumber(catalogGiftId: gift.id)
-            let itemSeed = index == 0 ? seed : UInt64.random(in: 0 ... UInt64.max)
-            self.gifts.add(DemoNativeGift(catalogGiftId: gift.id, holderPeerId: self.ownPeerId, fromPeerId: nil, date: Date().addingTimeInterval(Double(index) * 0.001), isUnique: true, number: number, attributeSeed: itemSeed, visualValue: visualValue))
-        }
-        self.show("sparkles", count == 1 ? "\(gift.displayTitle) collectible added · DEMO" : "\(count) collectibles added · DEMO")
+    /// Adds one collectible with exactly the look and number picked in the NFT builder, so the profile shows the
+    /// same item as the builder's preview.
+    func addCollectible(_ gift: VisualLabCatalogGift, seed: UInt64, look: VisualLabLook, number: Int32, visualValue: Int64?, salePrice: Int64?) {
+        let number = number > 0 ? number : self.gifts.nextNumber(catalogGiftId: gift.id)
+        self.gifts.add(DemoNativeGift(catalogGiftId: gift.id, holderPeerId: self.ownPeerId, fromPeerId: nil, isUnique: true, number: number, attributeSeed: seed, visualValue: visualValue, modelName: look.model, patternName: look.symbol, backdropName: look.backdrop, salePrice: salePrice))
+        self.show("sparkles", "\(gift.displayTitle) #\(number) added to your profile · DEMO")
     }
 
     func removeGift(_ entry: DemoNativeGift) {
@@ -219,8 +224,8 @@ final class VisualLabModel: ObservableObject {
 
     /// Free local upgrade of a demo gift into a demo collectible (Telegram's real models, symbols and backdrops).
     @discardableResult
-    func upgradeGift(_ entry: DemoNativeGift) -> DemoNativeGift? {
-        let upgraded = self.gifts.upgrade(id: entry.id, seed: UInt64.random(in: 0 ... UInt64.max))
+    func upgradeGift(_ entry: DemoNativeGift, seed: UInt64 = UInt64.random(in: 0 ... UInt64.max), look: VisualLabLook? = nil, number: Int32? = nil) -> DemoNativeGift? {
+        let upgraded = self.gifts.upgrade(id: entry.id, seed: seed, modelName: look?.model, patternName: look?.symbol, backdropName: look?.backdrop, number: (number ?? 0) > 0 ? number : nil)
         if let upgraded {
             self.show("sparkles", "Upgraded to \(self.title(for: upgraded)) · DEMO")
         }
@@ -230,6 +235,20 @@ final class VisualLabModel: ObservableObject {
     func setVisualValue(_ entry: DemoNativeGift, value: Int64?) {
         self.gifts.setVisualValue(id: entry.id, value: value)
         self.show("tag.fill", "Visual value updated · DEMO")
+    }
+
+    /// A local "for sale" price, shown on the profile tile and in "Your listings". Nothing is listed anywhere else.
+    func setSalePrice(_ entry: DemoNativeGift, price: Int64?) {
+        self.gifts.setSalePrice(id: entry.id, price: price)
+        if let price {
+            self.show("tag.fill", "Listed for \(VisualLabFormat.stars(price)) · only on this device · DEMO")
+        } else {
+            self.show("tag.slash.fill", "Removed from sale · DEMO")
+        }
+    }
+
+    var ownListings: [DemoNativeGift] {
+        return self.ownGifts.filter { $0.salePrice != nil }
     }
 
     // MARK: Marketplace

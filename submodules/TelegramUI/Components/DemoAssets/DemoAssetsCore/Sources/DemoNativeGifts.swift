@@ -21,8 +21,14 @@ public struct DemoNativeGift: Codable, Hashable, Identifiable {
     public var attributeSeed: UInt64
     /// Visual value in Stars set in Visual Lab (shown with the DEMO mark), if any.
     public var visualValue: Int64?
+    /// Attributes picked by name in Visual Lab's NFT builder; nil means "picked by attributeSeed".
+    public var modelName: String?
+    public var patternName: String?
+    public var backdropName: String?
+    /// A local "for sale" price in Stars, shown only on this device.
+    public var salePrice: Int64?
 
-    public init(id: UUID = UUID(), catalogGiftId: Int64, holderPeerId: Int64, fromPeerId: Int64?, date: Date = Date(), isUnique: Bool, number: Int32, attributeSeed: UInt64, visualValue: Int64? = nil) {
+    public init(id: UUID = UUID(), catalogGiftId: Int64, holderPeerId: Int64, fromPeerId: Int64?, date: Date = Date(), isUnique: Bool, number: Int32, attributeSeed: UInt64, visualValue: Int64? = nil, modelName: String? = nil, patternName: String? = nil, backdropName: String? = nil, salePrice: Int64? = nil) {
         self.id = id
         self.catalogGiftId = catalogGiftId
         self.holderPeerId = holderPeerId
@@ -32,6 +38,10 @@ public struct DemoNativeGift: Codable, Hashable, Identifiable {
         self.number = number
         self.attributeSeed = attributeSeed
         self.visualValue = visualValue
+        self.modelName = modelName
+        self.patternName = patternName
+        self.backdropName = backdropName
+        self.salePrice = salePrice
     }
 }
 
@@ -42,6 +52,12 @@ public struct DemoLabAppearance: Codable, Hashable {
         case lab
         case tester
         case beta
+        case developer
+        case collector
+        case creator
+        case earlyBird
+        case vip
+        case night
 
         public var title: String {
             switch self {
@@ -51,6 +67,18 @@ public struct DemoLabAppearance: Codable, Hashable {
                 return "Tester"
             case .beta:
                 return "Beta"
+            case .developer:
+                return "Dev"
+            case .collector:
+                return "Collector"
+            case .creator:
+                return "Creator"
+            case .earlyBird:
+                return "Early Bird"
+            case .vip:
+                return "VIP"
+            case .night:
+                return "Night Owl"
             }
         }
 
@@ -62,6 +90,18 @@ public struct DemoLabAppearance: Codable, Hashable {
                 return "🛠"
             case .beta:
                 return "β"
+            case .developer:
+                return "💻"
+            case .collector:
+                return "💎"
+            case .creator:
+                return "🎨"
+            case .earlyBird:
+                return "🐣"
+            case .vip:
+                return "🎟"
+            case .night:
+                return "🌙"
             }
         }
 
@@ -74,6 +114,18 @@ public struct DemoLabAppearance: Codable, Hashable {
                 return 0xF09A37
             case .beta:
                 return 0x2FB5A5
+            case .developer:
+                return 0x3A3F4B
+            case .collector:
+                return 0x2A7BEF
+            case .creator:
+                return 0xE0336B
+            case .earlyBird:
+                return 0x5BB33A
+            case .vip:
+                return 0xC8962E
+            case .night:
+                return 0x4B3BD1
             }
         }
     }
@@ -213,9 +265,10 @@ public final class DemoNativeGiftsStore {
         }
     }
 
-    /// A local, free "upgrade": a demo gift becomes a demo collectible with the next number and the given look.
+    /// A local, free "upgrade": a demo gift becomes a demo collectible with the given look and number (the next free
+    /// number when nil).
     @discardableResult
-    public func upgrade(id: UUID, seed: UInt64) -> DemoNativeGift? {
+    public func upgrade(id: UUID, seed: UInt64, modelName: String? = nil, patternName: String? = nil, backdropName: String? = nil, number: Int32? = nil) -> DemoNativeGift? {
         var result: DemoNativeGift?
         self.update { gifts in
             guard let index = gifts.firstIndex(where: { $0.id == id }), !gifts[index].isUnique else {
@@ -224,11 +277,23 @@ public final class DemoNativeGiftsStore {
             let catalogGiftId = gifts[index].catalogGiftId
             let used = gifts.filter { $0.catalogGiftId == catalogGiftId && $0.isUnique }.map { $0.number }
             gifts[index].isUnique = true
-            gifts[index].number = (used.max() ?? 0) + 1
+            gifts[index].number = number ?? ((used.max() ?? 0) + 1)
             gifts[index].attributeSeed = seed
+            gifts[index].modelName = modelName
+            gifts[index].patternName = patternName
+            gifts[index].backdropName = backdropName
             result = gifts[index]
         }
         return result
+    }
+
+    /// Lists (price) or unlists (nil) a demo collectible on this device's local market.
+    public func setSalePrice(id: UUID, price: Int64?) {
+        self.update { gifts in
+            if let index = gifts.firstIndex(where: { $0.id == id }) {
+                gifts[index].salePrice = price
+            }
+        }
     }
 
     public func setVisualValue(id: UUID, value: Int64?) {

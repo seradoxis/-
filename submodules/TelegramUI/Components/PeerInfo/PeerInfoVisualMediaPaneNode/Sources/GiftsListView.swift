@@ -638,7 +638,12 @@ final class GiftsListView: UIView {
                     ribbonText = DemoNativeGiftsStore.ribbonText
                     ribbonFont = .larger
                     ribbonColor = .red
-                    resellAmount = nil
+                    // A local "for sale" price set in Visual Lab (this device only).
+                    if let giftId = demoProfileGiftId(product), let salePrice = demoNativeGiftsStore(context: self.context).gift(id: giftId)?.salePrice {
+                        resellAmount = CurrencyAmount(amount: StarsAmount(value: salePrice, nanos: 0), currency: .stars)
+                    } else {
+                        resellAmount = nil
+                    }
                 }
                 
                 let itemReferenceId = product.reference?.stringValue ?? ""

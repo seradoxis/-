@@ -379,4 +379,19 @@ extension DemoAssetsCoreTests {
         XCTAssertEqual(upgraded?.attributeSeed, 77)
         XCTAssertNil(store.upgrade(id: plain.id, seed: 1))
     }
+
+    func testNativeGiftExplicitAttributesAndSalePricePersist() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("demo-attrs-\(UUID().uuidString).json")
+        let store = DemoNativeGiftsStore(fileURL: url)
+        let plain = DemoNativeGift(catalogGiftId: 3, holderPeerId: 1, fromPeerId: nil, isUnique: false, number: 0, attributeSeed: 0)
+        store.add(plain)
+        store.upgrade(id: plain.id, seed: 5, modelName: "Gold", patternName: "Star", backdropName: "Onyx", number: 777)
+        store.setSalePrice(id: plain.id, price: 2500)
+        let reloaded = DemoNativeGiftsStore(fileURL: url).gift(id: plain.id)
+        XCTAssertEqual(reloaded?.number, 777)
+        XCTAssertEqual(reloaded?.modelName, "Gold")
+        XCTAssertEqual(reloaded?.patternName, "Star")
+        XCTAssertEqual(reloaded?.backdropName, "Onyx")
+        XCTAssertEqual(reloaded?.salePrice, 2500)
+    }
 }
