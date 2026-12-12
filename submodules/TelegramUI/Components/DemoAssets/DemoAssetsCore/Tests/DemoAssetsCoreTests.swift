@@ -368,6 +368,23 @@ extension DemoAssetsCoreTests {
         XCTAssertFalse(DemoNativeGiftsStore(fileURL: url).appearance.badgeEnabled)
     }
 
+    func testLabCardPersistsAndOldFilesDecode() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("card-\(UUID().uuidString).json")
+        let store = DemoNativeGiftsStore(fileURL: url)
+        XCTAssertNil(store.appearance.card)
+        var appearance = store.appearance
+        let giftId = UUID()
+        appearance.card = DemoLabCard(balance: 5_000, backdropCollectionId: 7, backdropName: "Onyx Black", stickers: [DemoLabCard.Sticker(giftId: giftId, x: 0.3, y: 0.6)])
+        store.setAppearance(appearance)
+        let reloaded = DemoNativeGiftsStore(fileURL: url)
+        XCTAssertEqual(reloaded.appearance.card?.balance, 5_000)
+        XCTAssertEqual(reloaded.appearance.card?.stickers.first?.giftId, giftId)
+        XCTAssertEqual(reloaded.appearance.card?.backdropName, "Onyx Black")
+        let old = try JSONDecoder().decode(DemoLabAppearance.self, from: Data(#"{"badgeEnabled":true,"style":"lab"}"#.utf8))
+        XCTAssertNil(old.card)
+        XCTAssertTrue(old.badgeEnabled)
+    }
+
     func testNativeGiftUpgradeMakesCollectibleWithNextNumber() {
         let store = DemoNativeGiftsStore(fileURL: nil)
         store.add(DemoNativeGift(catalogGiftId: 9, holderPeerId: 2, fromPeerId: nil, isUnique: true, number: 4, attributeSeed: 1))

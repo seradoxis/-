@@ -310,6 +310,89 @@ final class VisualLabModel: ObservableObject {
         self.gifts.setAppearance(appearance)
     }
 
+    // MARK: DEMO card
+
+    /// Collections whose backdrops the DEMO card may use.
+    static let cardBackdropCollections = ["Plush Pepe"]
+
+    var card: DemoLabCard {
+        return self.appearance.card ?? DemoLabCard()
+    }
+
+    private func updateCard(_ f: (inout DemoLabCard) -> Void) {
+        var appearance = self.gifts.appearance
+        var card = appearance.card ?? DemoLabCard()
+        f(&card)
+        appearance.card = card
+        self.gifts.setAppearance(appearance)
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+            self.appearance = appearance
+        }
+    }
+
+    /// Moves demo Gram from the Visual Lab balance onto the DEMO card.
+    func topUpCard(amount: Int64) {
+        guard amount > 0 else {
+            return
+        }
+        if self.perform({ try self.store.debit(.gram, amount: amount, title: "Moved to DEMO card", kind: .simulatedSend) }) {
+            self.updateCard { $0.balance += amount }
+            self.show("creditcard.fill", "+\(DemoFormat.amountWithTicker(amount, .gram)) on your DEMO card")
+        }
+    }
+
+    /// Moves demo Gram from the DEMO card back to the Visual Lab balance.
+    func withdrawCard(amount: Int64) {
+        let amount = min(amount, self.card.balance)
+        guard amount > 0 else {
+            return
+        }
+        if self.perform({ try self.store.credit(.gram, amount: amount, note: "From DEMO card") }) {
+            self.updateCard { $0.balance -= amount }
+            self.show("arrow.uturn.backward.circle.fill", "\(DemoFormat.amountWithTicker(amount, .gram)) back to Visual Lab · DEMO")
+        }
+    }
+
+    func addCardSticker(_ entry: DemoNativeGift) {
+        guard self.card.stickers.count < DemoLabCard.maxStickers else {
+            self.errorMessage = "The DEMO card holds up to \(DemoLabCard.maxStickers) stickers."
+            return
+        }
+        let index = Double(self.card.stickers.count)
+        self.updateCard { $0.stickers.append(DemoLabCard.Sticker(giftId: entry.id, x: 0.55 + 0.07 * index.truncatingRemainder(dividingBy: 4.0), y: 0.6 - 0.05 * index)) }
+        DemoHaptics.success()
+    }
+
+    func moveCardSticker(id: UUID, x: Double, y: Double) {
+        self.updateCard { card in
+            if let index = card.stickers.firstIndex(where: { $0.id == id }) {
+                card.stickers[index].x = max(0.08, min(0.92, x))
+                card.stickers[index].y = max(0.1, min(0.9, y))
+            }
+        }
+    }
+
+    func resizeCardSticker(id: UUID, scale: Double) {
+        self.updateCard { card in
+            if let index = card.stickers.firstIndex(where: { $0.id == id }) {
+                card.stickers[index].scale = max(0.6, min(1.8, scale))
+            }
+        }
+    }
+
+    func removeCardSticker(id: UUID) {
+        self.updateCard { $0.stickers.removeAll(where: { $0.id == id }) }
+        DemoHaptics.selection()
+    }
+
+    func setCardBackdrop(collectionId: Int64?, name: String?) {
+        self.updateCard {
+            $0.backdropCollectionId = collectionId
+            $0.backdropName = name
+        }
+        DemoHaptics.selection()
+    }
+
     // MARK: Resets
 
     func resetGifts() {

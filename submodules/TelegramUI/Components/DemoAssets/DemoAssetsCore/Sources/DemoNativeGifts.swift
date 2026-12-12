@@ -132,15 +132,55 @@ public struct DemoLabAppearance: Codable, Hashable {
 
     public var badgeEnabled: Bool
     public var style: Style
+    /// Visual Lab's DEMO card (its own local balance, stickers and backdrop). Nil until first used.
+    public var card: DemoLabCard?
 
-    public init(badgeEnabled: Bool = false, style: Style = .lab) {
+    public init(badgeEnabled: Bool = false, style: Style = .lab, card: DemoLabCard? = nil) {
         self.badgeEnabled = badgeEnabled
         self.style = style
+        self.card = card
     }
 
     /// "🧪 Lab · DEMO": the text of the profile pill.
     public var badgeText: String {
         return "\(self.style.symbol) \(self.style.title) · \(DemoBranding.mark)"
+    }
+}
+
+/// Visual Lab's DEMO card: a local card with its own demo Gram balance, stickers made from the user's demo NFT and a
+/// backdrop from a gift collection. It is never Telegram's wallet and always says DEMO.
+public struct DemoLabCard: Codable, Hashable {
+    public struct Sticker: Codable, Hashable, Identifiable {
+        public var id: UUID
+        /// The demo gift (DemoNativeGift.id) whose artwork the sticker shows.
+        public var giftId: UUID
+        /// Position on the card, 0...1 from the top left.
+        public var x: Double
+        public var y: Double
+        public var scale: Double
+
+        public init(id: UUID = UUID(), giftId: UUID, x: Double, y: Double, scale: Double = 1.0) {
+            self.id = id
+            self.giftId = giftId
+            self.x = x
+            self.y = y
+            self.scale = scale
+        }
+    }
+
+    /// Demo Gram on the card (same units as DemoAssetsStore's Gram balance).
+    public var balance: Int64
+    public var backdropCollectionId: Int64?
+    public var backdropName: String?
+    public var stickers: [Sticker]
+
+    public static let maxStickers = 6
+
+    public init(balance: Int64 = 0, backdropCollectionId: Int64? = nil, backdropName: String? = nil, stickers: [Sticker] = []) {
+        self.balance = balance
+        self.backdropCollectionId = backdropCollectionId
+        self.backdropName = backdropName
+        self.stickers = stickers
     }
 }
 

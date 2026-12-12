@@ -50,11 +50,16 @@ public struct VisualLabAttribute: Hashable {
     public var name: String
     /// Rarity in permille (12 = 1.2%), 0 when unknown.
     public var rarityPermille: Int32
+    /// Backdrop colors (0xRRGGBB), center and edge.
+    public var innerColor: UInt32?
+    public var outerColor: UInt32?
 
-    public init(kind: Kind, name: String, rarityPermille: Int32) {
+    public init(kind: Kind, name: String, rarityPermille: Int32, innerColor: UInt32? = nil, outerColor: UInt32? = nil) {
         self.kind = kind
         self.name = name
         self.rarityPermille = rarityPermille
+        self.innerColor = innerColor
+        self.outerColor = outerColor
     }
 
     public var rarityText: String {
@@ -98,6 +103,8 @@ public protocol VisualLabEnvironment: AnyObject {
     func makeArtworkView(entry: DemoNativeGift) -> VisualLabArtworkView
     /// The large animated header Telegram's own gift screen shows (backdrop, symbols, model).
     func makeHeaderView(entry: DemoNativeGift) -> VisualLabArtworkView
+    /// Only the gift's animated model, no frame or background (a sticker for the DEMO card).
+    func makeStickerView(entry: DemoNativeGift) -> VisualLabArtworkView
     func icon(_ icon: VisualLabIcon) -> UIImage?
     /// Opens the user's own profile (Gifts tab) after Visual Lab closes.
     func openOwnProfile()
@@ -107,9 +114,17 @@ struct VisualLabArtwork: UIViewRepresentable {
     let environment: VisualLabEnvironment
     let entry: DemoNativeGift
     var isHeader: Bool = false
+    var isSticker: Bool = false
 
     func makeUIView(context: Context) -> UIView {
-        let view = self.isHeader ? self.environment.makeHeaderView(entry: self.entry) : self.environment.makeArtworkView(entry: self.entry)
+        let view: UIView
+        if self.isSticker {
+            view = self.environment.makeStickerView(entry: self.entry)
+        } else if self.isHeader {
+            view = self.environment.makeHeaderView(entry: self.entry)
+        } else {
+            view = self.environment.makeArtworkView(entry: self.entry)
+        }
         view.setContentHuggingPriority(.defaultLow, for: .horizontal)
         view.setContentHuggingPriority(.defaultLow, for: .vertical)
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

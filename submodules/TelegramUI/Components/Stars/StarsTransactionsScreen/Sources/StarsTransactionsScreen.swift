@@ -720,7 +720,44 @@ final class StarsTransactionsScreenComponent: Component {
             let withdrawAvailable = (self.revenueState?.balances.overallRevenue.amount.value ?? 0) > 0
             let tonWithdrawAvailable = (self.revenueState?.balances.availableBalance.amount ?? StarsAmount.zero) > StarsAmount.zero
              
+            // Fork addition: Visual Lab's local balance. It is shown as its own DEMO line in the first card (Gram) or in
+            // its own first card (Stars), never added to the real balance, and has no buy/withdraw actions.
+            let demoState = DemoAssetsStore.shared(accountKey: "\(component.context.account.peerId.toInt64())").state
+            let demoAmountValue: Int64
             if component.starsContext.ton {
+                demoAmountValue = demoState.balance(.gram) &+ demoState.balance(.ton)
+            } else {
+                demoAmountValue = demoState.balance(.stars)
+            }
+            let demoConfiguration = StarsSubscriptionConfiguration.with(appConfiguration: component.context.currentAppConfiguration.with { $0 })
+            let demoLineTitle = "\(DemoBranding.mark) · Visual Lab balance (local, not real)"
+
+            if component.starsContext.ton {
+                var proceedsItems: [AnyComponentWithIdentity<Empty>] = [
+                    AnyComponentWithIdentity(id: 0, component: AnyComponent(StarsOverviewItemComponent(
+                        theme: environment.theme,
+                        dateTimeFormat: environment.dateTimeFormat,
+                        title: environment.strings.Ton_AvailableBalance,
+                        value: self.revenueState?.balances.availableBalance ?? CurrencyAmount(amount: .zero, currency: .ton),
+                        rate: self.revenueState?.usdRate ?? 0.0
+                    ))),
+                    AnyComponentWithIdentity(id: 1, component: AnyComponent(StarsOverviewItemComponent(
+                        theme: environment.theme,
+                        dateTimeFormat: environment.dateTimeFormat,
+                        title: environment.strings.Ton_LifetimeProceeds,
+                        value: self.revenueState?.balances.overallRevenue ?? CurrencyAmount(amount: .zero, currency: .ton),
+                        rate: self.revenueState?.usdRate ?? 0.0
+                    )))
+                ]
+                if demoAmountValue > 0 {
+                    proceedsItems.append(AnyComponentWithIdentity(id: 2, component: AnyComponent(StarsOverviewItemComponent(
+                        theme: environment.theme,
+                        dateTimeFormat: environment.dateTimeFormat,
+                        title: demoLineTitle,
+                        value: CurrencyAmount(amount: StarsAmount(value: demoAmountValue, nanos: 0), currency: .ton),
+                        rate: self.revenueState?.usdRate ?? demoConfiguration.tonUsdRate
+                    ))))
+                }
                 let proceedsSize = self.proceedsView.update(
                     transition: .immediate,
                     component: AnyComponent(ListSectionComponent(
@@ -735,22 +772,7 @@ final class StarsTransactionsScreenComponent: Component {
                             maximumNumberOfLines: 0
                         )),
                         footer: nil,
-                        items: [
-                            AnyComponentWithIdentity(id: 0, component: AnyComponent(StarsOverviewItemComponent(
-                                theme: environment.theme,
-                                dateTimeFormat: environment.dateTimeFormat,
-                                title: environment.strings.Ton_AvailableBalance,
-                                value: self.revenueState?.balances.availableBalance ?? CurrencyAmount(amount: .zero, currency: .ton),
-                                rate: self.revenueState?.usdRate ?? 0.0
-                            ))),
-                            AnyComponentWithIdentity(id: 1, component: AnyComponent(StarsOverviewItemComponent(
-                                theme: environment.theme,
-                                dateTimeFormat: environment.dateTimeFormat,
-                                title: environment.strings.Ton_LifetimeProceeds,
-                                value: self.revenueState?.balances.overallRevenue ?? CurrencyAmount(amount: .zero, currency: .ton),
-                                rate: self.revenueState?.usdRate ?? 0.0
-                            )))
-                        ],
+                        items: proceedsItems,
                         displaySeparators: false
                     )),
                     environment: {},
@@ -765,6 +787,43 @@ final class StarsTransactionsScreenComponent: Component {
                 }
                 contentHeight += proceedsSize.height
                 contentHeight += 31.0
+            }
+            
+            if !component.starsContext.ton && demoAmountValue > 0 {
+                let demoSize = self.demoBalanceView.update(
+                    transition: .immediate,
+                    component: AnyComponent(ListSectionComponent(
+                        theme: environment.theme,
+                        style: .glass,
+                        header: AnyComponent(MultilineTextComponent(
+                            text: .plain(NSAttributedString(string: "\(DemoBranding.mark) · VISUAL LAB (LOCAL)", font: Font.regular(presentationData.listsFontSize.itemListBaseHeaderFontSize), textColor: environment.theme.list.freeTextColor)),
+                            maximumNumberOfLines: 1
+                        )),
+                        footer: nil,
+                        items: [AnyComponentWithIdentity(id: 0, component: AnyComponent(StarsOverviewItemComponent(
+                            theme: environment.theme,
+                            dateTimeFormat: environment.dateTimeFormat,
+                            title: demoLineTitle,
+                            value: CurrencyAmount(amount: StarsAmount(value: demoAmountValue, nanos: 0), currency: .stars),
+                            rate: Double(demoConfiguration.usdWithdrawRate) / 1000.0 / 100.0
+                        )))],
+                        displaySeparators: false
+                    )),
+                    environment: {},
+                    containerSize: CGSize(width: availableSize.width - sideInsets, height: availableSize.height)
+                )
+                let demoFrame = CGRect(origin: CGPoint(x: floorToScreenPixels(bandCenterX - demoSize.width / 2.0), y: contentHeight), size: demoSize)
+                if let demoView = self.demoBalanceView.view {
+                    if demoView.superview == nil {
+                        self.scrollView.addSubview(demoView)
+                    }
+                    demoView.isHidden = false
+                    demoView.frame = demoFrame
+                }
+                contentHeight += demoSize.height
+                contentHeight += 31.0
+            } else if let demoView = self.demoBalanceView.view {
+                demoView.isHidden = true
             }
             
             let premiumConfiguration = PremiumConfiguration.with(appConfiguration: component.context.currentAppConfiguration.with { $0 })
@@ -840,67 +899,8 @@ final class StarsTransactionsScreenComponent: Component {
             }
             contentHeight += balanceSize.height
             
-            // Fork addition: Visual Lab's local balance as a second balance card in this screen's own style, under the
-            // real one. Its header says DEMO; it is never added to the real balance and has no buy/withdraw actions.
-            let demoState = DemoAssetsStore.shared(accountKey: "\(component.context.account.peerId.toInt64())").state
-            let demoAmountValue: Int64
-            if component.starsContext.ton {
-                demoAmountValue = demoState.balance(.gram) &+ demoState.balance(.ton)
-            } else {
-                demoAmountValue = demoState.balance(.stars)
-            }
-            if demoAmountValue > 0 {
-                let demoSize = self.demoBalanceView.update(
-                    transition: .immediate,
-                    component: AnyComponent(ListSectionComponent(
-                        theme: environment.theme,
-                        style: .glass,
-                        header: AnyComponent(MultilineTextComponent(
-                            text: .plain(NSAttributedString(string: "\(DemoBranding.mark) · VISUAL LAB BALANCE (LOCAL)", font: Font.regular(13.0), textColor: environment.theme.list.freeTextColor)),
-                            maximumNumberOfLines: 1
-                        )),
-                        footer: AnyComponent(MultilineTextComponent(
-                            text: .plain(NSAttributedString(string: "A local visual simulation on this device. It is not part of your real balance and cannot be spent or withdrawn.", font: Font.regular(13.0), textColor: environment.theme.list.freeTextColor)),
-                            maximumNumberOfLines: 0
-                        )),
-                        items: [AnyComponentWithIdentity(id: 0, component: AnyComponent(
-                            StarsBalanceComponent(
-                                theme: environment.theme,
-                                strings: environment.strings,
-                                dateTimeFormat: environment.dateTimeFormat,
-                                count: StarsAmount(value: demoAmountValue, nanos: 0),
-                                currency: component.starsContext.ton ? .ton : .stars,
-                                rate: nil,
-                                actionTitle: "",
-                                actionAvailable: false,
-                                actionIsEnabled: false,
-                                action: {}
-                            )
-                        ))]
-                    )),
-                    environment: {},
-                    containerSize: CGSize(width: availableSize.width - sideInsets, height: availableSize.height)
-                )
-                contentHeight += 24.0
-                let demoFrame = CGRect(origin: CGPoint(x: floorToScreenPixels(bandCenterX - demoSize.width / 2.0), y: contentHeight), size: demoSize)
-                if let demoView = self.demoBalanceView.view {
-                    if demoView.superview == nil {
-                        self.scrollView.addSubview(demoView)
-                    }
-                    demoView.isHidden = false
-                    demoView.frame = demoFrame
-                }
-                contentHeight += demoSize.height
-            } else if let demoView = self.demoBalanceView.view {
-                demoView.isHidden = true
-            }
-            
             contentHeight += 34.0
             var lastSectionMaxY = balanceFrame.maxY
-            // Fork addition: the panel below starts after the DEMO balance card when it is shown.
-            if let demoView = self.demoBalanceView.view, demoView.superview != nil, !demoView.isHidden {
-                lastSectionMaxY = demoView.frame.maxY
-            }
             
             var canJoinRefProgram = false
             if !component.starsContext.ton, let data = component.context.currentAppConfiguration.with({ $0 }).data, let value = data["starref_connect_allowed"] {

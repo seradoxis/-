@@ -114,3 +114,15 @@ icon before distributing.
 - Gift and NFT sheets use Telegram's own animated gift header (GiftCompositionComponent) with a DEMO mark.
 - Visual Lab home: balance hero card, quick actions and Telegram Settings icons. Six more test badge styles, all
   text pills that say DEMO.
+
+## Visual Lab v3
+
+- Gift and NFT sheets follow Telegram's gift screen layout (header, three actions, attribute table, OK), with a
+  DEMO badge and a "not on the blockchain" note. No owner address, transfer or blockchain line.
+- Gram / Stars screens: the demo balance is a DEMO line inside the first card (Gram: proceeds overview; Stars: a
+  small card above the balance), with a ~$ value. The real balance number is unchanged.
+- Visual Lab → DEMO Card: separate local card with its own demo Gram (moved from / back to the Visual Lab balance),
+  draggable stickers from the user's demo gifts/NFT, backdrops only from Plush Pepe (VisualLabModel
+  .cardBackdropCollections). Not Telegram's wallet, no address.
+- Marketplace lots (GiftViewScreen, someone else's resale) get a "Buy Demo instead" link: adds a DEMO copy with the
+  same model/symbol/backdrop/number to the user's own Gifts tab. The real lot is untouched.

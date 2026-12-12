@@ -55,6 +55,7 @@ import TelegramUIPreferences
 import WalletContext
 import StarsWithdrawalScreen
 import WalletPeerSelectionScreen
+import DemoAssetsCore
 
 private let giftViewTopOverscrollBackgroundHeight: CGFloat = 250.0
 
@@ -2815,6 +2816,54 @@ private final class GiftViewSheetContent: CombinedComponent {
             }
         }
         
+        // Fork addition: Visual Lab's "Buy Demo" for a marketplace lot. Adds a local DEMO collectible with the same
+        // collection, model, symbol, backdrop and number to the user's own Gifts tab on this device. Nothing is paid,
+        // sent or reserved, and the real lot stays on sale.
+        func buyDemo() {
+            guard case let .unique(uniqueGift) = self.subject.arguments?.gift, let controller = self.getController() else {
+                return
+            }
+            let context = self.context
+            var modelName: String?
+            var patternName: String?
+            var backdropName: String?
+            for attribute in uniqueGift.attributes {
+                switch attribute {
+                case let .model(name, _, _, _):
+                    modelName = name
+                case let .pattern(name, _, _):
+                    patternName = name
+                case let .backdrop(name, _, _, _, _, _, _):
+                    backdropName = name
+                default:
+                    break
+                }
+            }
+            let store = DemoNativeGiftsStore.shared(accountKey: "\(context.account.peerId.toInt64())")
+            store.add(DemoNativeGift(
+                catalogGiftId: uniqueGift.giftId,
+                holderPeerId: context.account.peerId.toInt64(),
+                fromPeerId: nil,
+                isUnique: true,
+                number: uniqueGift.number,
+                attributeSeed: UInt64(bitPattern: uniqueGift.id),
+                modelName: modelName,
+                patternName: patternName,
+                backdropName: backdropName
+            ))
+            HapticFeedback().success()
+            let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+            let navigationController = controller.navigationController as? NavigationController
+            self.dismiss(animated: true)
+            let toast = UndoOverlayController(
+                presentationData: presentationData,
+                content: .info(title: "DEMO copy added", text: "\(uniqueGift.title) #\(uniqueGift.number) is in your Gifts tab with a DEMO ribbon, on this device only. Nothing was paid and the real lot is still on sale.", timeout: nil, customUndoText: nil),
+                position: .top,
+                action: { _ in return true }
+            )
+            (navigationController?.viewControllers.last as? ViewController)?.present(toast, in: .current)
+        }
+
         func commitBuy(acceptedPrice: CurrencyAmount? = nil, skipConfirmation: Bool = false) {
             guard case let .unique(uniqueGift) = self.subject.arguments?.gift, let controller = self.getController() as? GiftViewScreen else {
                 return
@@ -6034,6 +6083,8 @@ private final class GiftViewSheetContent: CombinedComponent {
             )
                         
             let buttonComponent: ButtonComponent
+            // Fork addition: set for a marketplace lot someone else sells (Visual Lab "Buy Demo" link under the button).
+            var offersDemoBuy = false
             var buttonTransition = context.transition
             if let controller = controller() as? GiftViewScreen, let customAction = controller.customAction {
                 buttonComponent = ButtonComponent(
@@ -6431,6 +6482,7 @@ private final class GiftViewSheetContent: CombinedComponent {
                     }
                 )
             } else if !incoming, let resellAmount, !isMyOwnedUniqueGift, !isMyWalletGift {
+                offersDemoBuy = true
                 if state.cachedStarImage == nil || state.cachedStarImage?.1 !== theme {
                     state.cachedStarImage = (generateTintedImage(image: UIImage(bundleImageName: "Item List/PremiumIcon"), color: theme.list.itemCheckColors.foregroundColor)!, theme)
                 }
@@ -6559,6 +6611,18 @@ private final class GiftViewSheetContent: CombinedComponent {
                     ),
                     action: { [weak state] in
                         state?.openUpgradePricePreview()
+                    },
+                    animateScale: false
+                )
+            }
+
+            if offersDemoBuy && upgradePriceButtonComponent == nil {
+                upgradePriceButtonComponent = PlainButtonComponent(
+                    content: AnyComponent(
+                        MultilineTextComponent(text: .plain(NSAttributedString(string: "Buy Demo instead · free, only on this device", font: Font.regular(13.0), textColor: theme.actionSheet.controlAccentColor)))
+                    ),
+                    action: { [weak state] in
+                        state?.buyDemo()
                     },
                     animateScale: false
                 )

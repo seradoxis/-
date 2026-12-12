@@ -12,6 +12,7 @@ public enum DemoAssetsSection: Hashable {
     case nfts
     case market
     case appearance
+    case card
 }
 
 private enum VisualLabResetKind: Identifiable {
@@ -86,6 +87,7 @@ struct VisualLabHomeScreen: View {
                     self.hero
 
                     HStack(spacing: 10) {
+                        self.quickAction("Card", icon: .earnings) { self.activeSection = .card }
                         self.quickAction("Build NFT", icon: .collectibles) { self.activeSection = .nfts }
                         self.quickAction("Gifts", icon: .gifts) { self.activeSection = .gifts }
                         self.quickAction("Market", icon: .market) { self.activeSection = .market }
@@ -97,6 +99,8 @@ struct VisualLabHomeScreen: View {
                         self.row(.stars, icon: .stars, title: "Stars", value: DemoAmount.format(self.model.balance(.stars), currency: .stars))
                         self.divider
                         self.row(.gram, icon: .gram, title: "Gram", value: DemoFormat.amountWithTicker(self.model.balance(.gram), .gram))
+                        self.divider
+                        self.row(.card, icon: .earnings, title: "DEMO Card", value: DemoFormat.amountWithTicker(self.model.card.balance, .gram))
                     }
                     .demoCard(cornerRadius: 14)
 
@@ -161,6 +165,7 @@ struct VisualLabHomeScreen: View {
                     NavigationLink(destination: VisualLabNFTScreen(model: self.model), tag: DemoAssetsSection.nfts, selection: self.$activeSection) { EmptyView() }
                     NavigationLink(destination: VisualLabMarketScreen(model: self.model), tag: DemoAssetsSection.market, selection: self.$activeSection) { EmptyView() }
                     NavigationLink(destination: VisualLabAppearanceScreen(model: self.model), tag: DemoAssetsSection.appearance, selection: self.$activeSection) { EmptyView() }
+                    NavigationLink(destination: VisualLabCardScreen(model: self.model), tag: DemoAssetsSection.card, selection: self.$activeSection) { EmptyView() }
                 }
                 .hidden()
             )
