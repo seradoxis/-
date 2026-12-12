@@ -19,6 +19,7 @@ import InstantPageCache
 import WalletContext
 import UndoUI
 import DemoAssetsUI
+import PeerInfoVisualMediaPaneNode
 
 extension PeerInfoScreenNode {
     func openSettings(section: PeerInfoSettingsSection) {
@@ -309,7 +310,7 @@ extension PeerInfoScreenNode {
                 push(self.context.sharedContext.makeStarsTransactionsScreen(context: self.context, starsContext: tonContext))
             }
         case .demoAssets, .demoAssetsCollection:
-            self.presentDemoAssets(initialSection: section == .demoAssetsCollection ? .nfts : .hub)
+            self.presentDemoAssets(initialSection: section == .demoAssetsCollection ? .gifts : .hub)
         case .wallet:
             guard WalletConfiguration.with(appConfiguration: self.context.currentAppConfiguration.with { $0 }).isAvailable else {
                 // `wallet_available` can be stale (the `updateConfig` that turns it on is not replayed to an app that
@@ -405,12 +406,17 @@ extension PeerInfoScreenNode {
     }
 }
 
-// Fork addition: the local demo assets area (DemoAssetsUI). It reads and writes only its own local store.
+// Fork addition: Visual Lab (DemoAssetsUI), the local visual simulation. It reads Telegram's public gift catalog
+// and writes only its own local store.
 extension PeerInfoScreenNode {
     func presentDemoAssets(initialSection: DemoAssetsSection) {
         let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
+        let environment = VisualLabTelegramEnvironment(context: self.context, openOwnProfile: { [weak self] in
+            self?.openSettings(section: .profile)
+        })
         let controller = DemoAssetsUI.makeController(
             accountKey: "\(self.context.account.peerId.toInt64())",
+            environment: environment,
             initialSection: initialSection,
             isDark: presentationData.theme.overallDarkAppearance,
             accentColor: presentationData.theme.list.itemAccentColor,

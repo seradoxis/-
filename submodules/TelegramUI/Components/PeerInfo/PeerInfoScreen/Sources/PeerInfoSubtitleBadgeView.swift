@@ -8,7 +8,8 @@ import TelegramPresentationData
 import ComponentFlow
 
 final class PeerInfoSubtitleBadgeView: HighlightTrackingButton {
-    private let action: () -> Void
+    // Fork addition: settable, so the view can serve the hidden-status badge or Visual Lab's test badge.
+    var action: () -> Void
     
     private let backgroundView: BlurredBackgroundView
     private let labelView = ComponentView<Empty>()

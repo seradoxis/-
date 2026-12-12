@@ -108,6 +108,50 @@ private func demoUniqueGift(entry: DemoNativeGift, gift: StarGift.Gift, preview:
     )
 }
 
+private func demoCatalogGift(context: AccountContext, id: Int64) -> Signal<StarGift.Gift?, NoError> {
+    return context.engine.payments.cachedStarGifts()
+    |> take(1)
+    |> map { catalog -> StarGift.Gift? in
+        for item in catalog ?? [] {
+            if case let .generic(gift) = item, gift.id == id {
+                return gift
+            }
+        }
+        return nil
+    }
+}
+
+/// The Telegram gift one demo entry shows: the catalog gift, or a collectible built from its upgrade preview.
+public func demoNativeStarGift(context: AccountContext, entry: DemoNativeGift) -> Signal<StarGift?, NoError> {
+    return demoCatalogGift(context: context, id: entry.catalogGiftId)
+    |> mapToSignal { gift -> Signal<StarGift?, NoError> in
+        guard let gift else {
+            return .single(nil)
+        }
+        if !entry.isUnique {
+            return .single(.generic(gift))
+        }
+        return demoUpgradePreview(context: context, giftId: gift.id)
+        |> map { preview -> StarGift? in
+            if let unique = demoUniqueGift(entry: entry, gift: gift, preview: preview) {
+                return .unique(unique)
+            }
+            return .generic(gift)
+        }
+    }
+}
+
+/// The model, symbol and backdrop a demo collectible shows.
+public func demoNativeAttributes(context: AccountContext, entry: DemoNativeGift) -> Signal<[StarGift.UniqueGift.Attribute], NoError> {
+    return demoNativeStarGift(context: context, entry: entry)
+    |> map { gift -> [StarGift.UniqueGift.Attribute] in
+        if case let .unique(unique) = gift {
+            return unique.attributes
+        }
+        return []
+    }
+}
+
 /// The demo gifts that `peerId`'s Gifts tab shows on this device, as Telegram list items marked as demo.
 public func demoProfileGifts(context: AccountContext, peerId: EnginePeer.Id) -> Signal<[ProfileGiftsContext.State.StarGift], NoError> {
     let store = demoNativeGiftsStore(context: context)

@@ -344,9 +344,8 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
             interaction.openSettings(.businessSetup)
         }))
     }
-    // Fork addition: the local demo assets area. Its label always starts with the DEMO mark.
-    let demoAssetsSummary = DemoAssetsUI.summary(accountKey: "\(context.account.peerId.toInt64())")
-    items[.payment]!.append(PeerInfoScreenDisclosureItem(id: 110, label: .text(demoAssetsSummary.settingsLabel), text: "Demo Assets", icon: PresentationResourcesSettings.premiumGift, action: {
+    // Fork addition: Visual Lab, the local visual simulation. Its label always starts with the DEMO mark.
+    items[.payment]!.append(PeerInfoScreenDisclosureItem(id: 110, label: .text(demoBalancesSummary.settingsLabel), text: "Visual Lab", icon: PresentationResourcesSettings.premiumGift, action: {
         interaction.openSettings(.demoAssets)
     }))
     

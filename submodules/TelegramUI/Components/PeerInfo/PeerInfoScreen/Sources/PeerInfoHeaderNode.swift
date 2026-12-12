@@ -3,6 +3,7 @@ import UIKit
 import AsyncDisplayKit
 import Display
 import TelegramCore
+import DemoAssetsCore
 import AvatarNode
 import AccountContext
 import SwiftSignalKit
@@ -1701,22 +1702,48 @@ final class PeerInfoHeaderNode: ASDisplayNode {
         let _ = panelSubtitleNodeLayout[TitleNodeStateRegular]!.size
         let usernameSize = usernameNodeLayout[TitleNodeStateRegular]!.size
         
+        // Fork addition: Visual Lab's test badge on the user's own profile. A text pill that says DEMO, shown only on
+        // this device; it is not a verification mark.
+        var demoLabAppearance: DemoLabAppearance?
+        if let peer, peer.id == self.context.account.peerId {
+            let appearance = DemoNativeGiftsStore.shared(accountKey: "\(self.context.account.peerId.toInt64())").appearance
+            if appearance.badgeEnabled {
+                demoLabAppearance = appearance
+            }
+        }
+        
         if let statusData, statusData.isHiddenStatus, !self.isPremiumDisabled {
             let subtitleBadgeView: PeerInfoSubtitleBadgeView
             if let current = self.subtitleBadgeView {
                 subtitleBadgeView = current
             } else {
-                subtitleBadgeView = PeerInfoSubtitleBadgeView(action: { [weak self] in
-                    guard let self else {
-                        return
-                    }
-                    self.displayStatusPremiumIntro?()
-                })
+                subtitleBadgeView = PeerInfoSubtitleBadgeView(action: {})
                 self.subtitleBadgeView = subtitleBadgeView
+            }
+            subtitleBadgeView.action = { [weak self] in
+                guard let self else {
+                    return
+                }
+                self.displayStatusPremiumIntro?()
+            }
+            if subtitleBadgeView.superview == nil {
                 self.subtitleNodeContainer.view.addSubview(subtitleBadgeView)
             }
             
             subtitleBadgeSize = subtitleBadgeView.update(title: presentationData.strings.PeerInfo_HiddenStatusBadge, fillColor: contentButtonBackgroundColor, foregroundColor: contentButtonForegroundColor)
+        } else if let demoLabAppearance {
+            let subtitleBadgeView: PeerInfoSubtitleBadgeView
+            if let current = self.subtitleBadgeView {
+                subtitleBadgeView = current
+            } else {
+                subtitleBadgeView = PeerInfoSubtitleBadgeView(action: {})
+                self.subtitleBadgeView = subtitleBadgeView
+            }
+            subtitleBadgeView.action = {}
+            if subtitleBadgeView.superview == nil {
+                self.subtitleNodeContainer.view.addSubview(subtitleBadgeView)
+            }
+            subtitleBadgeSize = subtitleBadgeView.update(title: demoLabAppearance.badgeText, fillColor: UIColor(rgb: demoLabAppearance.style.color), foregroundColor: .white)
         } else if let subtitleBadgeView = self.subtitleBadgeView {
             subtitleBadgeView.removeFromSuperview()
         }

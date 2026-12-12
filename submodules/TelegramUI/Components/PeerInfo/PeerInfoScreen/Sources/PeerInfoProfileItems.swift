@@ -17,7 +17,6 @@ import AvatarNode
 import PeerNameColorItem
 import BoostLevelIconComponent
 import PeerInfoData
-import DemoAssetsUI
 
 private let enabledPublicBioEntities: EnabledEntityTypes = [.allUrl, .mention, .hashtag]
 private let enabledPrivateBioEntities: EnabledEntityTypes = [.internalUrl, .mention, .hashtag]
@@ -443,22 +442,6 @@ func infoItems(
                     ))
                 }
             }
-        }
-        
-        // Fork addition: own profile only. Demo assets are local to this device and are never shown on anyone
-        // else's profile; every row says DEMO.
-        if isMyProfile {
-            let ItemDemoAssetsHeader = 7100
-            let ItemDemoAssetsCollection = 7101
-            let ItemDemoAssetsBalances = 7102
-            let demoAssetsSummary = DemoAssetsUI.summary(accountKey: "\(context.account.peerId.toInt64())")
-            items[.balances]!.append(PeerInfoScreenHeaderItem(id: ItemDemoAssetsHeader, text: "DEMO ASSETS · LOCAL ONLY"))
-            items[.balances]!.append(PeerInfoScreenDisclosureItem(id: ItemDemoAssetsCollection, label: .text(demoAssetsSummary.profileLabel), text: "Demo Collection", icon: PresentationResourcesSettings.premiumGift, action: {
-                interaction.openSettings(.demoAssetsCollection)
-            }))
-            items[.balances]!.append(PeerInfoScreenDisclosureItem(id: ItemDemoAssetsBalances, label: .text(demoAssetsSummary.profileBalancesLabel), text: "Demo Balances", icon: PresentationResourcesSettings.stars, action: {
-                interaction.openSettings(.demoAssets)
-            }))
         }
         
         if !isMyProfile {

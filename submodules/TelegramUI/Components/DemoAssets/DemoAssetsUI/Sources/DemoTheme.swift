@@ -115,67 +115,7 @@ struct DemoBadge: View {
     }
 }
 
-/// A faint diagonal "DEMO" pattern laid over a whole screen. Ignores touches; cannot be turned off.
-struct DemoWatermark: View {
-    var body: some View {
-        GeometryReader { geometry in
-            let columns = Int(geometry.size.width / 120) + 3
-            let rows = Int(geometry.size.height / 90) + 3
-            VStack(spacing: 60) {
-                ForEach(0 ..< rows, id: \.self) { row in
-                    HStack(spacing: 50) {
-                        ForEach(0 ..< columns, id: \.self) { _ in
-                            Text(DemoBranding.mark)
-                                .font(.system(size: 22, weight: .black, design: .rounded))
-                                .foregroundColor(DemoPalette.demoOrange.opacity(0.07))
-                        }
-                    }
-                    .offset(x: row % 2 == 0 ? 0 : 60)
-                }
-            }
-            .rotationEffect(.degrees(-24))
-            .frame(width: geometry.size.width, height: geometry.size.height)
-            .clipped()
-            .drawingGroup()
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-struct DemoScreenModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .overlay(DemoWatermark())
-            .overlay(alignment: .top) {
-                DemoBanner()
-            }
-    }
-}
-
-/// The strip under the navigation bar on every demo screen.
-struct DemoBanner: View {
-    var body: some View {
-        HStack(spacing: 6) {
-            DemoBadge(size: .small)
-            Text("Local demo data · not real assets")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(.secondary)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .background(.ultraThinMaterial, in: Capsule())
-        .padding(.top, 2)
-        .allowsHitTesting(false)
-    }
-}
-
 extension View {
-    /// Every demo screen root applies this: the watermark and the banner.
-    func demoScreen() -> some View {
-        self.modifier(DemoScreenModifier())
-    }
-
     /// Glass on iOS 26 and later, material before.
     @ViewBuilder
     func demoGlass(cornerRadius: CGFloat = 22) -> some View {
@@ -361,29 +301,5 @@ struct DemoEmptyState: View {
         }
         .padding(32)
         .frame(maxWidth: .infinity)
-    }
-}
-
-/// The overlay shown when Demo Mode is off: nothing can be changed until the user turns it on.
-struct DemoModeOffNotice: View {
-    @ObservedObject var model: DemoAssetsModel
-
-    var body: some View {
-        if !self.model.state.demoModeEnabled {
-            HStack(spacing: 10) {
-                Image(systemName: "pause.circle.fill")
-                    .foregroundColor(DemoPalette.demoOrange)
-                Text("Demo Mode is off. Turn it on to add or change demo assets.")
-                    .font(.footnote)
-                Spacer(minLength: 0)
-                Button("Turn On") {
-                    self.model.setDemoMode(true)
-                }
-                .font(.footnote.weight(.semibold))
-            }
-            .padding(12)
-            .demoCard(cornerRadius: 14)
-            .padding(.horizontal, 16)
-        }
     }
 }

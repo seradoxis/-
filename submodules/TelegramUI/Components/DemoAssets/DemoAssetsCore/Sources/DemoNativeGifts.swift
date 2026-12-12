@@ -19,8 +19,10 @@ public struct DemoNativeGift: Codable, Hashable, Identifiable {
     public var number: Int32
     /// Picks the collectible's model, pattern and backdrop.
     public var attributeSeed: UInt64
+    /// Visual value in Stars set in Visual Lab (shown with the DEMO mark), if any.
+    public var visualValue: Int64?
 
-    public init(id: UUID = UUID(), catalogGiftId: Int64, holderPeerId: Int64, fromPeerId: Int64?, date: Date = Date(), isUnique: Bool, number: Int32, attributeSeed: UInt64) {
+    public init(id: UUID = UUID(), catalogGiftId: Int64, holderPeerId: Int64, fromPeerId: Int64?, date: Date = Date(), isUnique: Bool, number: Int32, attributeSeed: UInt64, visualValue: Int64? = nil) {
         self.id = id
         self.catalogGiftId = catalogGiftId
         self.holderPeerId = holderPeerId
@@ -29,7 +31,71 @@ public struct DemoNativeGift: Codable, Hashable, Identifiable {
         self.isUnique = isUnique
         self.number = number
         self.attributeSeed = attributeSeed
+        self.visualValue = visualValue
     }
+}
+
+/// The test badge Visual Lab can show on the user's own profile. It is a text pill that says DEMO, never a
+/// verification check mark.
+public struct DemoLabAppearance: Codable, Hashable {
+    public enum Style: String, Codable, CaseIterable, Hashable {
+        case lab
+        case tester
+        case beta
+
+        public var title: String {
+            switch self {
+            case .lab:
+                return "Lab"
+            case .tester:
+                return "Tester"
+            case .beta:
+                return "Beta"
+            }
+        }
+
+        public var symbol: String {
+            switch self {
+            case .lab:
+                return "🧪"
+            case .tester:
+                return "🛠"
+            case .beta:
+                return "β"
+            }
+        }
+
+        /// 0xRRGGBB.
+        public var color: UInt32 {
+            switch self {
+            case .lab:
+                return 0x8E5CF7
+            case .tester:
+                return 0xF09A37
+            case .beta:
+                return 0x2FB5A5
+            }
+        }
+    }
+
+    public var badgeEnabled: Bool
+    public var style: Style
+
+    public init(badgeEnabled: Bool = false, style: Style = .lab) {
+        self.badgeEnabled = badgeEnabled
+        self.style = style
+    }
+
+    /// "🧪 Lab · DEMO": the text of the profile pill.
+    public var badgeText: String {
+        return "\(self.style.symbol) \(self.style.title) · \(DemoBranding.mark)"
+    }
+}
+
+private struct DemoNativeGiftsFile: Codable {
+    var gifts: [DemoNativeGift]
+    var soldOfferIds: [String]
+    var appearance: DemoLabAppearance
 }
 
 public struct DemoNativeGiftsObserverToken: Hashable {
@@ -46,15 +112,23 @@ public final class DemoNativeGiftsStore {
     private let lock = NSLock()
     private let fileURL: URL?
     private var gifts: [DemoNativeGift]
+    private var soldOfferIdsValue: Set<String> = []
+    private var appearanceValue = DemoLabAppearance()
+    private var anyObservers: [Int: () -> Void] = [:]
     private var observers: [Int: (holderPeerId: Int64?, callback: ([DemoNativeGift]) -> Void)] = [:]
     private var nextObserverId = 0
 
     public init(fileURL: URL?) {
         self.fileURL = fileURL
-        if let fileURL, let data = try? Data(contentsOf: fileURL), let decoded = try? JSONDecoder().decode([DemoNativeGift].self, from: data) {
-            self.gifts = decoded
-        } else {
-            self.gifts = []
+        self.gifts = []
+        if let fileURL, let data = try? Data(contentsOf: fileURL) {
+            if let decoded = try? JSONDecoder().decode(DemoNativeGiftsFile.self, from: data) {
+                self.gifts = decoded.gifts
+                self.soldOfferIdsValue = Set(decoded.soldOfferIds)
+                self.appearanceValue = decoded.appearance
+            } else if let legacy = try? JSONDecoder().decode([DemoNativeGift].self, from: data) {
+                self.gifts = legacy
+            }
         }
     }
 
@@ -106,6 +180,73 @@ public final class DemoNativeGiftsStore {
         return (used.max() ?? 0) + 1
     }
 
+    // MARK: Local marketplace and appearance
+
+    /// Marketplace offers bought on this device; they are hidden from the local market until it is restored.
+    public var soldOfferIds: Set<String> {
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        return self.soldOfferIdsValue
+    }
+
+    public func markOfferSold(_ offerId: String) {
+        self.updateAll { _, sold, _ in
+            sold.insert(offerId)
+        }
+    }
+
+    public func restoreMarketplace() {
+        self.updateAll { _, sold, _ in
+            sold.removeAll()
+        }
+    }
+
+    public var appearance: DemoLabAppearance {
+        self.lock.lock()
+        defer { self.lock.unlock() }
+        return self.appearanceValue
+    }
+
+    public func setAppearance(_ appearance: DemoLabAppearance) {
+        self.updateAll { _, _, current in
+            current = appearance
+        }
+    }
+
+    public func setVisualValue(id: UUID, value: Int64?) {
+        self.update { gifts in
+            if let index = gifts.firstIndex(where: { $0.id == id }) {
+                gifts[index].visualValue = value
+            }
+        }
+    }
+
+    /// Removes the user's own demo gifts (`unique` picks collectibles or plain gifts).
+    public func removeAll(holderPeerId: Int64, unique: Bool) {
+        self.update { gifts in
+            gifts.removeAll(where: { $0.holderPeerId == holderPeerId && $0.isUnique == unique })
+        }
+    }
+
+    /// Erases gifts, market state and appearance.
+    public func eraseAll() {
+        self.updateAll { gifts, sold, appearance in
+            gifts.removeAll()
+            sold.removeAll()
+            appearance = DemoLabAppearance()
+        }
+    }
+
+    /// Called after any change (gifts, market or appearance), on the queue that made it.
+    public func observeAny(_ callback: @escaping () -> Void) -> DemoNativeGiftsObserverToken {
+        self.lock.lock()
+        let id = self.nextObserverId
+        self.nextObserverId += 1
+        self.anyObservers[id] = callback
+        self.lock.unlock()
+        return DemoNativeGiftsObserverToken(id: id)
+    }
+
     public func add(_ gift: DemoNativeGift) {
         self.update { gifts in
             gifts.append(gift)
@@ -146,6 +287,7 @@ public final class DemoNativeGiftsStore {
     public func removeObserver(_ token: DemoNativeGiftsObserverToken) {
         self.lock.lock()
         self.observers.removeValue(forKey: token.id)
+        self.anyObservers.removeValue(forKey: token.id)
         self.lock.unlock()
     }
 
@@ -160,17 +302,28 @@ public final class DemoNativeGiftsStore {
     }
 
     private func update(_ f: (inout [DemoNativeGift]) -> Void) {
+        self.updateAll { gifts, _, _ in
+            f(&gifts)
+        }
+    }
+
+    private func updateAll(_ f: (inout [DemoNativeGift], inout Set<String>, inout DemoLabAppearance) -> Void) {
         self.lock.lock()
-        f(&self.gifts)
+        f(&self.gifts, &self.soldOfferIdsValue, &self.appearanceValue)
         let snapshot = self.gifts
-        if let fileURL = self.fileURL, let data = try? JSONEncoder().encode(snapshot) {
+        let file = DemoNativeGiftsFile(gifts: snapshot, soldOfferIds: self.soldOfferIdsValue.sorted(), appearance: self.appearanceValue)
+        if let fileURL = self.fileURL, let data = try? JSONEncoder().encode(file) {
             try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: nil)
             try? data.write(to: fileURL, options: [.atomic])
         }
         let observers = Array(self.observers.values)
+        let anyObservers = Array(self.anyObservers.values)
         self.lock.unlock()
         for observer in observers {
             observer.callback(Self.filtered(snapshot, holderPeerId: observer.holderPeerId))
+        }
+        for observer in anyObservers {
+            observer()
         }
     }
 }

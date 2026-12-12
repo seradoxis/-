@@ -12,7 +12,7 @@ public struct DemoAssetsSummary: Equatable {
     public var tonBalance: Int64
     public var starsBalance: Int64
 
-    /// "DEMO · 3 NFT · 1 250 ⭐️" for the Settings row label. Always starts with the mark.
+    /// "DEMO · 3 NFT · 1 250 ⭐️" for the Visual Lab row label. Always starts with the mark.
     public var settingsLabel: String {
         var parts: [String] = [DemoBranding.mark]
         if self.nftCount > 0 {
@@ -72,25 +72,27 @@ public enum DemoAssetsUI {
 
     public static func summary(accountKey: String) -> DemoAssetsSummary {
         let state = self.store(accountKey: accountKey).state
+        let ownGifts = Int64(accountKey).map { DemoNativeGiftsStore.shared(accountKey: accountKey).gifts(holderPeerId: $0) } ?? []
         return DemoAssetsSummary(
             demoModeEnabled: state.demoModeEnabled,
-            nftCount: state.nfts.count,
-            giftCount: state.gifts.count,
+            nftCount: ownGifts.filter { $0.isUnique }.count,
+            giftCount: ownGifts.filter { !$0.isUnique }.count,
             gramBalance: state.balance(.gram),
             tonBalance: state.balance(.ton),
             starsBalance: state.balance(.stars)
         )
     }
 
-    /// Builds the demo area, to be presented modally (full screen) over Telegram's UI.
+    /// Builds Visual Lab, to be presented modally (full screen) over Telegram's UI.
     /// - Parameters:
     ///   - accountKey: the account's peer id, as a string.
-    ///   - initialSection: the section pushed on open (e.g. `.nfts` from the profile row).
-    ///   - isDark: Telegram's current theme, so the demo screens match it.
+    ///   - environment: Telegram's gift catalog and artwork.
+    ///   - initialSection: the section pushed on open.
+    ///   - isDark: Telegram's current theme, so Visual Lab matches it.
     ///   - accentColor: Telegram's accent colour.
-    ///   - onDismiss: called after the demo area closes, so the caller can refresh its rows.
-    public static func makeController(accountKey: String, initialSection: DemoAssetsSection = .hub, isDark: Bool, accentColor: UIColor, onDismiss: (() -> Void)? = nil) -> UIViewController {
-        let model = DemoAssetsModel(store: self.store(accountKey: accountKey))
+    ///   - onDismiss: called after Visual Lab closes, so the caller can refresh its rows.
+    public static func makeController(accountKey: String, environment: VisualLabEnvironment, initialSection: DemoAssetsSection = .hub, isDark: Bool, accentColor: UIColor, onDismiss: (() -> Void)? = nil) -> UIViewController {
+        let model = VisualLabModel(store: self.store(accountKey: accountKey), gifts: DemoNativeGiftsStore.shared(accountKey: accountKey), environment: environment)
         let controller = DemoAssetsHostingController(model: model, initialSection: initialSection, accentColor: accentColor)
         controller.overrideUserInterfaceStyle = isDark ? .dark : .light
         controller.modalPresentationStyle = .fullScreen
@@ -101,18 +103,28 @@ public enum DemoAssetsUI {
 
 final class DemoAssetsHostingController: UIHostingController<AnyView> {
     var onDismiss: (() -> Void)?
-    private let model: DemoAssetsModel
+    private let model: VisualLabModel
 
-    init(model: DemoAssetsModel, initialSection: DemoAssetsSection, accentColor: UIColor) {
+    init(model: VisualLabModel, initialSection: DemoAssetsSection, accentColor: UIColor) {
         self.model = model
-        var dismissImpl: (() -> Void)?
-        let root = DemoHubScreen(model: model, initialSection: initialSection, close: {
-            dismissImpl?()
+        var dismissImpl: ((Bool) -> Void)?
+        let root = VisualLabHomeScreen(model: model, initialSection: initialSection, close: {
+            dismissImpl?(false)
+        }, openProfile: {
+            dismissImpl?(true)
         })
         .accentColor(Color(accentColor))
         super.init(rootView: AnyView(root))
-        dismissImpl = { [weak self] in
-            self?.dismiss(animated: true)
+        dismissImpl = { [weak self] openProfile in
+            guard let self else {
+                return
+            }
+            let environment = self.model.environment
+            self.dismiss(animated: true, completion: {
+                if openProfile {
+                    environment.openOwnProfile()
+                }
+            })
         }
     }
 

@@ -190,6 +190,21 @@ public final class DemoAssetsStore {
         return result!
     }
 
+    /// Takes demo coins or Stars off the local balance (Visual Lab "Remove" or a local market purchase).
+    @discardableResult
+    public func debit(_ currency: DemoCurrency, amount: Int64, title: String, kind: DemoTransactionKind = .balanceAdjustment, note: String = "") throws -> DemoTransaction {
+        try self.requireDemoMode()
+        try self.validateAmount(amount, currency)
+        if self.state.balance(currency) < amount {
+            throw DemoAssetsError.insufficientBalance(currency)
+        }
+        var result: DemoTransaction?
+        try self.commit { state in
+            result = self.appendTransaction(&state, kind: kind, currency: currency, delta: -amount, title: title, note: note)
+        }
+        return result!
+    }
+
     /// Sets the balance to an exact value, recording the difference.
     public func setBalance(_ currency: DemoCurrency, to value: Int64) throws {
         try self.requireDemoMode()

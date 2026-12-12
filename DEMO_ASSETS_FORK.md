@@ -13,46 +13,45 @@ balances, demo gifts and a control panel. Everything in it is local demonstratio
 
 Auth, chats, calls and messaging are untouched.
 
-## Where to find it in the app
+## Visual Lab
 
-- **Settings → Demo Assets** (row next to Premium / Stars). Opens the hub.
-- **My Profile** (Settings → My Profile): "DEMO ASSETS · LOCAL ONLY" section with *Demo Collection* (opens the NFT
-  grid) and *Demo Balances* (opens the hub).
+**Settings → Visual Lab** opens the local visual simulation (it replaced the old Demo Assets hub). Its home screen
+has cards for **Stars**, **Gram**, **Gifts**, **NFT**, **Marketplace** and **Profile Appearance**, plus per-section
+resets and a confirmed **Reset All**.
 
-Turn on **Demo Mode** in the hub or the control panel first; with it off, demo data is read-only.
+- **Stars / Gram**: amount field, quick amounts, Add, Remove, Set Balance, Reset, local history.
+- **Gifts**: Telegram's real gift catalog (artwork, price, limited / upgradable filters), quantity, Add to My Profile,
+  your demo gifts with details and Remove. Regular gifts are added without an upgrade.
+- **NFT**: collectibles built from Telegram's upgradable gifts with real models, symbols and backdrops (rarity shown),
+  shuffle, quantity, visual value, Remove.
+- **Marketplace**: local lots (gifts and collectibles) bought with demo Stars after a confirmation. A bought lot goes
+  to your profile and disappears from the market on this device only; **Restore Marketplace** brings lots back.
+- **Profile Appearance**: a test badge pill ("🧪 Lab · DEMO") next to the status on your own profile.
 
-## In Telegram's own screens
+Everything carries the DEMO mark and lives in `Application Support/DemoAssets/account-<id>/` (`state.json` for
+balances and history, `native-gifts.json` for gifts, collectibles, market and badge). Nothing is sent to Telegram.
 
-- **Gifts tab of any user profile**: demo gifts and collectibles use artwork from Telegram's public gift catalog and
-  always show a red **DEMO** ribbon. Add them from the profile's **…** menu → **DEMO Gift**. They are stored in
-  `native-gifts.json` next to the demo state and are shown on this device only. Tapping one shows a DEMO sheet
-  (with Remove), never Telegram's real gift screen.
-- **Settings → My Stars / TON rows**: demo balances are added after the real balance as `DEMO +…`.
-- No verification badges, and the DEMO marks cannot be turned off.
+### Where it shows in Telegram's own screens
 
-## What is in the hub
-
-| Section | What it does |
-| --- | --- |
-| Demo portfolio | Total of demo balances and NFT values at your demo rates, animated counters |
-| Demo Gram / TON / Stars | Animated balance, interactive balance chart, test faucet, add any amount, simulated send to @username, operation cards. Stars also has simulated packages paid with demo TON |
-| Demo NFTs | Grid with sort (newest / rarity / collection / value), filters (collection, rarity, favourites), context menu, detail page with a 3D tilt + flip card, attributes (collection, model, backdrop, symbol, rarity), history, full-screen view with pinch zoom, edit, delete, simulated send, list on the market. Create test NFTs with your own name, attributes and optional picture |
-| Demo Market | Catalog of fictional sellers' listings, search, collection filter, price/rarity/recency sort, seller cards, listing page, simulated purchase for yourself or as a simulated send to @username, success animation, your listings (change price / remove), deal history |
-| Demo Gifts | Your demo gifts and a demo catalog, rarity filter, wrapped-gift opening animation, simulated send, convert to demo Stars, history |
-| Control Panel | NFT, Gram, TON, Stars, Gifts and Market control (add / delete / rename / set rarity / move to collection / simulated send; credit / set exact / reset balances; add / edit / delete gifts; create test listing / change price / delete / simulate purchase or sale; regenerate market), demo rates, erase all demo data |
+- **Gifts tab of any user profile**: demo gifts and collectibles with a red **DEMO** ribbon (this device only).
+  Also addable from the profile's **…** menu → **DEMO Gift**. Tapping one shows a DEMO sheet, never the real gift screen.
+- **Settings → My Stars / TON rows** and the **Stars / TON screens**: the demo balance next to the real one, marked DEMO.
+- **Own profile header**: the Visual Lab test badge when it is on.
+- No verification marks, and the DEMO marks cannot be turned off.
 
 ## Code layout
 
-- `submodules/TelegramUI/Components/DemoAssets/DemoAssetsCore`: models, `DemoAssetsStore`, file persistence,
-  catalog, queries. Foundation only. Tests: `Tests/DemoAssetsCoreTests.swift` (14 tests).
-- `submodules/TelegramUI/Components/DemoAssets/DemoAssetsUI`: SwiftUI screens (iOS 15+, Liquid Glass on iOS 26+),
-  `DemoAssetsUI.makeController(...)` entry point.
-- Changes to Telegram's own files (all marked "Fork addition"):
-  - `PeerInfo/PeerInfoScreen/BUILD`: dependency on `DemoAssetsUI`.
-  - `PeerInfoScreen.swift`: two `PeerInfoSettingsSection` cases.
-  - `PeerInfoSettingsItems.swift`: the Settings row.
-  - `PeerInfoProfileItems.swift`: the own-profile rows.
-  - `PeerInfoScreenSettingsActions.swift`: presents the demo area.
+- `DemoAssets/DemoAssetsCore`: balances and history (`DemoAssetsStore`), Visual Lab gifts, collectibles, market and
+  badge (`DemoNativeGiftsStore`), file persistence. Foundation only. Tests: `Tests/DemoAssetsCoreTests.swift` (16).
+- `DemoAssets/DemoAssetsUI`: Visual Lab SwiftUI screens (iOS 15+), `DemoAssetsUI.makeController(...)`, and the
+  `VisualLabEnvironment` protocol for Telegram's catalog and artwork.
+- `PeerInfo/PeerInfoVisualMediaPaneNode`: `VisualLabTelegramEnvironment` (catalog, attributes, GiftItemComponent
+  artwork), `DemoNativeGiftsBridge.swift` and the DEMO items in `GiftsListView.swift`.
+- Other changes to Telegram's own files (all marked "Fork addition"): `PeerInfoData.swift` (Gifts tab for demo-only
+  profiles), `PeerInfoScreen.swift` (section cases), `PeerInfoSettingsItems.swift` (Visual Lab row, balance rows),
+  `PeerInfoScreenSettingsActions.swift` (presents Visual Lab), `PeerInfoScreenPerformButtonAction.swift` and
+  `PeerInfoScreenDemoGifts.swift` (… menu), `PeerInfoHeaderNode.swift` / `PeerInfoSubtitleBadgeView.swift` (badge),
+  `StarsTransactionsScreen.swift` (demo balance line), BUILD dependencies.
 
 Settings v2 / Profile v2 (both off by default behind Debug Settings flags) are not wired; the default Settings and
 profile screens are.

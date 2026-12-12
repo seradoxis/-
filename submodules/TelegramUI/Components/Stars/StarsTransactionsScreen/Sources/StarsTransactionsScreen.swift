@@ -27,6 +27,7 @@ import PremiumDiamondComponent
 import StatisticsUI
 import PresentationDataUtils
 import EdgeEffect
+import DemoAssetsCore
 
 private let initialSubscriptionsDisplayedLimit: Int32 = 3
 
@@ -129,6 +130,8 @@ final class StarsTransactionsScreenComponent: Component {
         
         private let proceedsView = ComponentView<Empty>()
         private let balanceView = ComponentView<Empty>()
+        // Fork addition: Visual Lab's local demo balance, shown under the real one with the DEMO mark.
+        private let demoBalanceView = ComponentView<Empty>()
         private let earnStarsSection = ComponentView<Empty>()
         
         private let subscriptionsView = ComponentView<Empty>()
@@ -836,6 +839,45 @@ final class StarsTransactionsScreenComponent: Component {
                 starTransition.setFrame(view: balanceView, frame: balanceFrame)
             }
             contentHeight += balanceSize.height
+            
+            // Fork addition: Visual Lab's local balance for this screen's currency, never mixed into the real one.
+            let demoState = DemoAssetsStore.shared(accountKey: "\(component.context.account.peerId.toInt64())").state
+            var demoParts: [String] = []
+            if component.starsContext.ton {
+                if demoState.balance(.ton) > 0 {
+                    demoParts.append(DemoAmount.format(demoState.balance(.ton), currency: .ton, maxFractionDigits: 2) + " TON")
+                }
+                if demoState.balance(.gram) > 0 {
+                    demoParts.append(DemoAmount.format(demoState.balance(.gram), currency: .gram, maxFractionDigits: 2) + " GRAM")
+                }
+            } else if demoState.balance(.stars) > 0 {
+                demoParts.append(DemoAmount.format(demoState.balance(.stars), currency: .stars) + " ⭐️")
+            }
+            if !demoParts.isEmpty {
+                let demoText = "\(DemoBranding.mark) · Visual Lab: " + demoParts.joined(separator: " · ") + " (local simulation)"
+                let demoSize = self.demoBalanceView.update(
+                    transition: .immediate,
+                    component: AnyComponent(MultilineTextComponent(
+                        text: .plain(NSAttributedString(string: demoText, font: Font.semibold(13.0), textColor: environment.theme.list.itemAccentColor)),
+                        horizontalAlignment: .center,
+                        maximumNumberOfLines: 2
+                    )),
+                    environment: {},
+                    containerSize: CGSize(width: availableSize.width - sideInsets - 32.0, height: 100.0)
+                )
+                let demoFrame = CGRect(origin: CGPoint(x: floorToScreenPixels(bandCenterX - demoSize.width / 2.0), y: contentHeight + 10.0), size: demoSize)
+                if let demoView = self.demoBalanceView.view {
+                    if demoView.superview == nil {
+                        self.scrollView.addSubview(demoView)
+                    }
+                    demoView.isHidden = false
+                    demoView.frame = demoFrame
+                }
+                contentHeight += 10.0 + demoSize.height
+            } else if let demoView = self.demoBalanceView.view {
+                demoView.isHidden = true
+            }
+            
             contentHeight += 34.0
             var lastSectionMaxY = balanceFrame.maxY
             

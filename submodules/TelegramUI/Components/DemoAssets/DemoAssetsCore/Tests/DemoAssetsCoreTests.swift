@@ -338,4 +338,33 @@ extension DemoAssetsCoreTests {
         XCTAssertFalse(DemoNativeGiftsStore(fileURL: url).hasGifts(holderPeerId: 8))
         XCTAssertEqual(DemoNativeGiftsStore.ribbonText, "DEMO")
     }
+
+    func testVisualLabMarketAppearanceAndLegacyFile() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("demo-lab-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent("native-gifts.json")
+        let legacy = [DemoNativeGift(catalogGiftId: 5, holderPeerId: 1, fromPeerId: nil, isUnique: false, number: 0, attributeSeed: 1)]
+        try JSONEncoder().encode(legacy).write(to: url)
+
+        let store = DemoNativeGiftsStore(fileURL: url)
+        XCTAssertEqual(store.gifts(holderPeerId: 1).count, 1)
+        var changes = 0
+        let token = store.observeAny { changes += 1 }
+        store.markOfferSold("g5")
+        store.setAppearance(DemoLabAppearance(badgeEnabled: true, style: .beta))
+        store.setVisualValue(id: legacy[0].id, value: 900)
+        XCTAssertEqual(changes, 3)
+        store.removeObserver(token)
+
+        let reloaded = DemoNativeGiftsStore(fileURL: url)
+        XCTAssertEqual(reloaded.soldOfferIds, ["g5"])
+        XCTAssertTrue(reloaded.appearance.badgeEnabled)
+        XCTAssertTrue(reloaded.appearance.badgeText.contains("DEMO"))
+        XCTAssertEqual(reloaded.gift(id: legacy[0].id)?.visualValue, 900)
+        reloaded.restoreMarketplace()
+        XCTAssertTrue(reloaded.soldOfferIds.isEmpty)
+        reloaded.eraseAll()
+        XCTAssertFalse(DemoNativeGiftsStore(fileURL: url).hasGifts(holderPeerId: 1))
+        XCTAssertFalse(DemoNativeGiftsStore(fileURL: url).appearance.badgeEnabled)
+    }
 }
