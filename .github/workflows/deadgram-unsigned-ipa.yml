@@ -1,0 +1,164 @@
+name: Build unsigned IPA (Demo Assets fork)
+
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: "release_arm64 = device IPA (re-sign to install), debug_sim_arm64 = simulator build"
+        required: true
+        default: release_arm64
+        type: choice
+        options:
+          - release_arm64
+          - debug_sim_arm64
+  push:
+    branches: [ main ]
+    paths-ignore:
+      - "**.md"
+
+concurrency:
+  group: deadgram-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-tests:
+    # Fast check of the demo store logic (minutes, not hours).
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: DemoAssetsCore tests
+        run: |
+          cd submodules/TelegramUI/Components/DemoAssets/DemoAssetsCore
+          swift test
+
+  build:
+    needs: core-tests
+    runs-on: xcode-27
+    timeout-minutes: 360
+    env:
+      CONFIGURATION: ${{ github.event.inputs.configuration || 'release_arm64' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Select Xcode from versions.json
+        run: |
+          XCODE_VERSION=$(python3 -c 'import json;print(json.load(open("versions.json"))["xcode"])')
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          xcodebuild -version
+          df -h /
+
+      - name: Free disk space
+        run: |
+          # Telegram's build needs tens of GB; drop simulator runtimes and tools this job never uses.
+          sudo rm -rf /Users/runner/Library/Android /usr/local/share/dotnet /Users/runner/.dotnet || true
+          df -h /
+
+      - name: Write build configuration
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID || vars.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH || vars.TG_API_HASH }}
+        run: |
+          if [ -z "$TG_API_ID" ] || [ -z "$TG_API_HASH" ]; then
+            if [ -f build-system/deadgram-api.json ]; then
+              echo "Secrets not set; using build-system/deadgram-api.json"
+              TG_API_ID=$(python3 -c 'import json;print(json.load(open("build-system/deadgram-api.json"))["api_id"])')
+              TG_API_HASH=$(python3 -c 'import json;print(json.load(open("build-system/deadgram-api.json"))["api_hash"])')
+              export TG_API_ID TG_API_HASH
+            fi
+          fi
+          if [ -z "$TG_API_ID" ] || [ -z "$TG_API_HASH" ]; then
+            echo "::error::Add repository secrets TG_API_ID and TG_API_HASH (from https://my.telegram.org/apps): Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          # The repository's fake codesigning profiles are made for this bundle id and team, so they are kept.
+          python3 - <<'PY'
+          import json, os
+          config = json.load(open("build-system/appstore-configuration.json"))
+          config["api_id"] = os.environ["TG_API_ID"]
+          config["api_hash"] = os.environ["TG_API_HASH"]
+          config["is_appstore_build"] = "false"
+          config["appstore_id"] = "0"
+          config["premium_iap_product_id"] = ""
+          json.dump(config, open("build-system/deadgram-ci-configuration.json", "w"), indent=2)
+          PY
+
+      - name: Move sources to a canonical path
+        run: |
+          # Source paths end up in the binary; a stable path keeps builds reproducible and the cache valid.
+          sudo mkdir -p /Users/Shared
+          sudo chown "$(whoami)" /Users/Shared
+          cp -R "$GITHUB_WORKSPACE" /Users/Shared/telegram-ios
+
+      - name: Restore Bazel cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/telegram-bazel-cache
+          key: bazel-${{ runner.os }}-${{ env.CONFIGURATION }}-${{ hashFiles('versions.json', 'MODULE.bazel.lock') }}-${{ github.sha }}
+          restore-keys: |
+            bazel-${{ runner.os }}-${{ env.CONFIGURATION }}-${{ hashFiles('versions.json', 'MODULE.bazel.lock') }}-
+            bazel-${{ runner.os }}-${{ env.CONFIGURATION }}-
+
+      - name: Build
+        id: build
+        working-directory: /Users/Shared/telegram-ios
+        run: |
+          set -o pipefail
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+          # The fake profiles in the repository expired on 2026-10-30; use re-dated copies.
+          python3 build-system/Make/DeadgramRefreshFakeProfiles.py build-system/fake-codesigning "$HOME/deadgram-codesigning"
+          python3 -u build-system/Make/Make.py \
+            --overrideXcodeVersion \
+            --cacheDir="$HOME/telegram-bazel-cache" \
+            build \
+            --continueOnError \
+            --configurationPath=build-system/deadgram-ci-configuration.json \
+            --codesigningInformationPath="$HOME/deadgram-codesigning" \
+            --configuration="$CONFIGURATION" \
+            --buildNumber="${{ github.run_number }}" 2>&1 | tee build.log
+
+      - name: Save Bazel cache
+        # Saved even when the build fails, so the next run reuses everything that compiled.
+        if: always() && steps.build.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/telegram-bazel-cache
+          key: bazel-${{ runner.os }}-${{ env.CONFIGURATION }}-${{ hashFiles('versions.json', 'MODULE.bazel.lock') }}-${{ github.sha }}-${{ github.run_attempt }}
+
+      - name: Collect IPA
+        if: success()
+        working-directory: /Users/Shared/telegram-ios
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          cp bazel-bin/Telegram/Telegram.ipa "$GITHUB_WORKSPACE/artifacts/deadgram-${CONFIGURATION}-${{ github.run_number }}.ipa"
+          ls -la "$GITHUB_WORKSPACE/artifacts"
+
+      - name: Upload IPA
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deadgram-${{ env.CONFIGURATION }}-${{ github.run_number }}
+          path: artifacts/*.ipa
+          retention-days: 14
+
+      - name: Upload compile errors
+        if: failure()
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/logs"
+          LOG=/Users/Shared/telegram-ios/build.log
+          if [ -f "$LOG" ]; then
+            cp "$LOG" "$GITHUB_WORKSPACE/logs/"
+            grep -E "error:|ERROR:" "$LOG" | head -400 > "$GITHUB_WORKSPACE/logs/errors.txt" || true
+          fi
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: build-logs-${{ github.run_number }}
+          path: logs/
+          retention-days: 7
