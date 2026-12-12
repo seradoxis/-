@@ -1,0 +1,5 @@
+{
+  "_note": "Test API keys for CI builds. Repository secrets TG_API_ID/TG_API_HASH override these. Replace with your own keys.",
+  "api_id": "25742830",
+  "api_hash": "d74c6a5db0a10de8132c4e1f3c928c9b"
+}
