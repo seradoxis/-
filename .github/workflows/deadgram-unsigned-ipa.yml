@@ -107,9 +107,13 @@ jobs:
         working-directory: /Users/Shared/telegram-ios
         run: |
           set -o pipefail
-          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
-          # The fake profiles in the repository expired on 2026-10-30; use re-dated copies.
+          # The fake profiles in the repository expired on 2026-10-30; use re-dated copies. This runs first and then
+          # resets the keychain search list, because its temporary keychain changes that list.
           python3 build-system/Make/DeadgramRefreshFakeProfiles.py build-system/fake-codesigning "$HOME/deadgram-codesigning"
+          security list-keychains -d user -s "$HOME/Library/Keychains/login.keychain-db"
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+          security list-keychains -d user
+          security find-identity -v -p codesigning
           python3 -u build-system/Make/Make.py \
             --overrideXcodeVersion \
             --cacheDir="$HOME/telegram-bazel-cache" \
