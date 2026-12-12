@@ -317,3 +317,25 @@ extension DemoCatalog {
         return DemoCatalog.randomDraft(using: &generator)
     }
 }
+
+extension DemoAssetsCoreTests {
+    func testNativeGiftsStorePersistsAndFiltersByHolder() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("demo-native-\(UUID().uuidString)")
+        let url = directory.appendingPathComponent("native-gifts.json")
+        let store = DemoNativeGiftsStore(fileURL: url)
+        var observed: [[DemoNativeGift]] = []
+        let token = store.observe(holderPeerId: 7) { observed.append($0) }
+        store.add(DemoNativeGift(catalogGiftId: 1, holderPeerId: 7, fromPeerId: 1, isUnique: true, number: store.nextNumber(catalogGiftId: 1), attributeSeed: 3))
+        store.add(DemoNativeGift(catalogGiftId: 1, holderPeerId: 8, fromPeerId: nil, isUnique: true, number: store.nextNumber(catalogGiftId: 1), attributeSeed: 4))
+        XCTAssertEqual(store.gifts(holderPeerId: 7).count, 1)
+        XCTAssertEqual(store.nextNumber(catalogGiftId: 1), 3)
+        XCTAssertEqual(observed.map { $0.count }, [0, 1, 1])
+        store.removeObserver(token)
+
+        let reloaded = DemoNativeGiftsStore(fileURL: url)
+        XCTAssertTrue(reloaded.hasGifts(holderPeerId: 8))
+        reloaded.removeAll(holderPeerId: 8)
+        XCTAssertFalse(DemoNativeGiftsStore(fileURL: url).hasGifts(holderPeerId: 8))
+        XCTAssertEqual(DemoNativeGiftsStore.ribbonText, "DEMO")
+    }
+}

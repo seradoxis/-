@@ -21,6 +21,15 @@ Auth, chats, calls and messaging are untouched.
 
 Turn on **Demo Mode** in the hub or the control panel first; with it off, demo data is read-only.
 
+## In Telegram's own screens
+
+- **Gifts tab of any user profile**: demo gifts and collectibles use artwork from Telegram's public gift catalog and
+  always show a red **DEMO** ribbon. Add them from the profile's **…** menu → **DEMO Gift**. They are stored in
+  `native-gifts.json` next to the demo state and are shown on this device only. Tapping one shows a DEMO sheet
+  (with Remove), never Telegram's real gift screen.
+- **Settings → My Stars / TON rows**: demo balances are added after the real balance as `DEMO +…`.
+- No verification badges, and the DEMO marks cannot be turned off.
+
 ## What is in the hub
 
 | Section | What it does |

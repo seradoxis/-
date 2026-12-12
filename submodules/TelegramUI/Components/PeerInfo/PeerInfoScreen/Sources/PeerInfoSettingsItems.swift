@@ -297,9 +297,11 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
             interaction.openSettings(.premium)
         }))
     }
+    // Fork addition: demo balances are shown next to the real ones, always prefixed with the DEMO mark.
+    let demoBalancesSummary = DemoAssetsUI.summary(accountKey: "\(context.account.peerId.toInt64())")
     if let starsState = data.starsState {
-        if !isPremiumDisabled || abs(starsState.balance.value) > 0 {
-            let balanceText: NSAttributedString
+        if !isPremiumDisabled || abs(starsState.balance.value) > 0 || demoBalancesSummary.nativeStarsSuffix != nil {
+            var balanceText: NSAttributedString
             if abs(starsState.balance.value) > 0 {
                 let formattedLabel = formatStarsAmountText(starsState.balance, dateTimeFormat: presentationData.dateTimeFormat)
                 let smallLabelFont = Font.regular(floor(presentationData.listsFontSize.itemListBaseFontSize / 17.0 * 13.0))
@@ -309,14 +311,17 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
             } else {
                 balanceText = NSAttributedString()
             }
+            if let demoSuffix = demoBalancesSummary.nativeStarsSuffix {
+                balanceText = demoAssetsAppendingSuffix(balanceText, suffix: demoSuffix, presentationData: presentationData)
+            }
             items[.payment]!.append(PeerInfoScreenDisclosureItem(id: 102, label: .attributedText(balanceText), text: presentationData.strings.Settings_Stars, icon: PresentationResourcesSettings.stars, action: {
                 interaction.openSettings(.stars)
             }))
         }
     }
-    if let tonState = data.tonState {
-        if abs(tonState.balance.value) > 0 {
-            let balanceText: NSAttributedString
+    if let tonState = data.tonState, abs(tonState.balance.value) > 0 || demoBalancesSummary.nativeTonSuffix != nil {
+        do {
+            var balanceText: NSAttributedString
             if abs(tonState.balance.value) > 0 {
                 let formattedLabel = formatTonAmountText(tonState.balance.value, dateTimeFormat: presentationData.dateTimeFormat)
                 let smallLabelFont = Font.regular(floor(presentationData.listsFontSize.itemListBaseFontSize / 17.0 * 13.0))
@@ -325,6 +330,9 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
                 balanceText = tonAmountAttributedString(formattedLabel, integralFont: labelFont, fractionalFont: smallLabelFont, color: labelColor, decimalSeparator: presentationData.dateTimeFormat.decimalSeparator)
             } else {
                 balanceText = NSAttributedString()
+            }
+            if let demoSuffix = demoBalancesSummary.nativeTonSuffix {
+                balanceText = demoAssetsAppendingSuffix(balanceText, suffix: demoSuffix, presentationData: presentationData)
             }
             items[.payment]!.append(PeerInfoScreenDisclosureItem(id: 103, label: .attributedText(balanceText), text: presentationData.strings.Settings_MyTon, icon: PresentationResourcesSettings.gramEarnings, action: {
                 interaction.openSettings(.ton)
@@ -585,5 +593,14 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
             result.append((section, sectionItems))
         }
     }
+    return result
+}
+
+// Fork addition: "<real balance> · DEMO +…" for Telegram's own balance rows.
+private func demoAssetsAppendingSuffix(_ text: NSAttributedString, suffix: String, presentationData: PresentationData) -> NSAttributedString {
+    let result = NSMutableAttributedString(attributedString: text)
+    let font = Font.regular(floor(presentationData.listsFontSize.itemListBaseFontSize / 17.0 * 13.0))
+    let prefix = result.length > 0 ? "  " : ""
+    result.append(NSAttributedString(string: prefix + suffix, font: font, textColor: presentationData.theme.list.itemAccentColor))
     return result
 }

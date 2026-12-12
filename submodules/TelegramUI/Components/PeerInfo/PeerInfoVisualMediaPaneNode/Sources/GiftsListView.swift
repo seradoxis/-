@@ -27,6 +27,8 @@ import LottieComponent
 import ButtonComponent
 import ContextUI
 import DustEffect
+import DemoAssetsCore
+import PresentationDataUtils
 
 final class GiftsListView: UIView {
     /// v2: the page's colour around the tiles (the pane's, `PeerInfoIslandPane`), which a Sale ribbon's outline takes; nil:
@@ -154,11 +156,20 @@ final class GiftsListView: UIView {
         
         super.init(frame: .zero)
                                         
+        // Fork addition: local demo gifts (DEMO ribbon, this device only) come first in the main list.
+        let demoGifts: Signal<[ProfileGiftsContext.State.StarGift], NoError>
+        if !canSelect && profileGifts.collectionId == nil {
+            demoGifts = .single([]) |> then(demoProfileGifts(context: context, peerId: peerId))
+        } else {
+            demoGifts = .single([])
+        }
+        
         self.dataDisposable = combineLatest(
             queue: Queue.mainQueue(),
             profileGifts.state,
-            self.reorderedReferencesPromise.get()
-        ).startStrict(next: { [weak self] state, reorderedReferences in
+            self.reorderedReferencesPromise.get(),
+            demoGifts
+        ).startStrict(next: { [weak self] state, reorderedReferences, demoGifts in
             guard let self else {
                 return
             }
@@ -197,11 +208,11 @@ final class GiftsListView: UIView {
                 self.starsProducts = stateItems
                 self.pinnedReferences = Array(stateItems.filter { $0.pinnedToTop }.compactMap { $0.reference })
             } else {
-                self.starsProducts = state.filteredGifts
+                self.starsProducts = demoGifts + state.filteredGifts
                 self.pinnedReferences = Array(state.gifts.filter { $0.pinnedToTop }.compactMap { $0.reference })
             }
             
-            self.resultsAreEmpty = state.filter == .All && state.gifts.isEmpty && state.dataState != .loading
+            self.resultsAreEmpty = state.filter == .All && state.gifts.isEmpty && demoGifts.isEmpty && state.dataState != .loading
             self.filteredResultsAreEmpty = state.filter != .All && state.filteredGifts.isEmpty
         
             if !self.didSetReady {
@@ -302,6 +313,30 @@ final class GiftsListView: UIView {
     
     deinit {
         self.dataDisposable?.dispose()
+    }
+    
+    // Fork addition: a demo gift opens a local sheet, never Telegram's gift screen (which acts on real gifts).
+    private func openDemoGift(_ product: ProfileGiftsContext.State.StarGift) {
+        guard let giftId = demoProfileGiftId(product) else {
+            return
+        }
+        let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
+        let title: String
+        switch product.gift {
+        case let .generic(gift):
+            title = gift.title ?? "Gift"
+        case let .unique(gift):
+            title = "\(gift.title) #\(gift.number)"
+        }
+        let store = demoNativeGiftsStore(context: self.context)
+        let text = "\(title)\n\nThis is a local DEMO gift. Only this device shows it; nothing was bought, sent or upgraded, and nobody else can see it."
+        let alertController = textAlertController(context: self.context, title: DemoNativeGiftsStore.ribbonText, text: text, actions: [
+            TextAlertAction(type: .destructiveAction, title: "Remove", action: {
+                store.remove(id: giftId)
+            }),
+            TextAlertAction(type: .defaultAction, title: presentationData.strings.Common_OK, action: {})
+        ])
+        self.parentController?.present(alertController, in: .window(.root))
     }
         
     func item(at point: CGPoint) -> (AnyHashable, ComponentView<Empty>)? {
@@ -596,6 +631,15 @@ final class GiftsListView: UIView {
                     }
                 }
                 
+                // Fork addition: a demo gift always shows the DEMO ribbon in place of its number or "1 of N".
+                let isDemoGift = isDemoProfileGift(product)
+                if isDemoGift {
+                    ribbonText = DemoNativeGiftsStore.ribbonText
+                    ribbonFont = .larger
+                    ribbonColor = .red
+                    resellAmount = nil
+                }
+                
                 let itemReferenceId = product.reference?.stringValue ?? ""
                 
                 var isAdded = false
@@ -633,6 +677,12 @@ final class GiftsListView: UIView {
                             glassBackground: self.tintsColors,
                             action: { [weak self] in
                                 guard let self, !isAdded, let presentationData = self.currentParams?.presentationData else {
+                                    return
+                                }
+                                if isDemoGift {
+                                    if !self.canSelect && !self.isReordering {
+                                        self.openDemoGift(product)
+                                    }
                                     return
                                 }
                                 if self.canSelect {
@@ -787,7 +837,7 @@ final class GiftsListView: UIView {
                                     self.parentController?.push(controller)
                                 }
                             },
-                            contextAction: self.isReordering || self.canSelect ? nil : { [weak self] view, gesture in
+                            contextAction: self.isReordering || self.canSelect || isDemoGift ? nil : { [weak self] view, gesture in
                                 guard let self else {
                                     return
                                 }

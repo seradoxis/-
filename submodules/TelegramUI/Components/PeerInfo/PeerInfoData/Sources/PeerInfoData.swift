@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import TelegramCore
+import DemoAssetsCore
 import SwiftSignalKit
 import AccountContext
 import PeerPresenceStatusManager
@@ -1625,7 +1626,10 @@ public func peerInfoScreenData(
                 if isMyProfile {
                     availablePanes?.insert(.stories, at: 0)
                     if availablePanes != nil, profileGiftsContext != nil, let cachedData = peerView.cachedData as? CachedUserData {
+                        // Fork addition: also when this device has local demo gifts for the profile.
                         if let starGiftsCount = cachedData.starGiftsCount, starGiftsCount > 0 {
+                            availablePanes?.insert(.gifts, at: 1)
+                        } else if DemoNativeGiftsStore.shared(accountKey: "\(context.account.peerId.toInt64())").hasGifts(holderPeerId: peerId.toInt64()) {
                             availablePanes?.insert(.gifts, at: 1)
                         }
                     }
@@ -1638,7 +1642,10 @@ public func peerInfoScreenData(
                     }
                     
                     if availablePanes != nil, profileGiftsContext != nil, let cachedData = peerView.cachedData as? CachedUserData, peerView.peerId != context.account.peerId {
+                        // Fork addition: also when this device has local demo gifts for the profile.
                         if let starGiftsCount = cachedData.starGiftsCount, starGiftsCount > 0 {
+                            availablePanes?.insert(.gifts, at: hasStories ? 1 : 0)
+                        } else if DemoNativeGiftsStore.shared(accountKey: "\(context.account.peerId.toInt64())").hasGifts(holderPeerId: peerId.toInt64()) {
                             availablePanes?.insert(.gifts, at: hasStories ? 1 : 0)
                         }
                     }

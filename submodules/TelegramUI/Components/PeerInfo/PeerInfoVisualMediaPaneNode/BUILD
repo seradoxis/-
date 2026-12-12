@@ -14,6 +14,7 @@ swift_library(
         "//submodules/TelegramUI/Components/AlertComponent",
         "//submodules/AsyncDisplayKit",
         "//submodules/TelegramCore",
+        "//submodules/TelegramUI/Components/DemoAssets/DemoAssetsCore",
         "//submodules/TelegramPresentationData",
         "//submodules/AccountContext",
         "//submodules/ContextUI",

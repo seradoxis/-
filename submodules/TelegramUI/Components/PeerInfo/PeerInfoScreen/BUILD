@@ -16,6 +16,7 @@ swift_library(
         "//submodules/TelegramUI/Components/NavigationExpansionTransition",
         "//submodules/AccountContext",
         "//submodules/TelegramUI/Components/DemoAssets/DemoAssetsUI",
+        "//submodules/TelegramUI/Components/DemoAssets/DemoAssetsCore",
         "//submodules/AccountUtils",
         "//submodules/ActionSheetPeerItem",
         "//submodules/ActivityIndicator",

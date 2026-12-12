@@ -32,6 +32,29 @@ public struct DemoAssetsSummary: Equatable {
         return "\(DemoBranding.mark) · \(self.nftCount) NFT · \(self.giftCount) gifts"
     }
 
+    /// Added to Telegram's own Stars row in Settings: "DEMO +1 250 ⭐️", or nil when there are no demo Stars.
+    public var nativeStarsSuffix: String? {
+        guard self.starsBalance > 0 else {
+            return nil
+        }
+        return "\(DemoBranding.mark) +" + DemoAmount.format(self.starsBalance, currency: .stars) + " ⭐️"
+    }
+
+    /// Added to Telegram's own TON row in Settings: "DEMO 12.5 TON · 300 GRAM", or nil when both are zero.
+    public var nativeTonSuffix: String? {
+        var parts: [String] = []
+        if self.tonBalance > 0 {
+            parts.append(DemoAmount.format(self.tonBalance, currency: .ton, maxFractionDigits: 2) + " TON")
+        }
+        if self.gramBalance > 0 {
+            parts.append(DemoAmount.format(self.gramBalance, currency: .gram, maxFractionDigits: 2) + " GRAM")
+        }
+        guard !parts.isEmpty else {
+            return nil
+        }
+        return "\(DemoBranding.mark) " + parts.joined(separator: " · ")
+    }
+
     public var profileBalancesLabel: String {
         return "\(DemoBranding.mark) · " + [
             DemoAmount.format(self.gramBalance, currency: .gram, maxFractionDigits: 2) + " GRAM",
